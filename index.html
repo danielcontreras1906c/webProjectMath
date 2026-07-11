@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- ==========================================================================
+     index.html  —  LA ESTRUCTURA DE LA PÁGINA
+     Grupo 4 · "Constructor de Demostraciones"
+
+     Fíjate que este archivo está casi vacío: sólo tiene un <div id="app"></div>.
+     TODO el contenido del juego lo DIBUJA JavaScript (app.js) dentro de ese div.
+     Así separamos: HTML = estructura mínima, CSS = diseño, JS = comportamiento.
+
+     Para abrir el juego: doble clic en este archivo (se abre en el navegador).
+     No hay que instalar nada ni tener internet: KaTeX está guardado en lib/.
+     ========================================================================== -->
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Constructor de Demostraciones · Grupo 4</title>
+
+    <!-- 1) Estilos de KaTeX (la librería que dibuja la notación matemática).
+            Está GUARDADO localmente en lib/katex/ para funcionar sin internet. -->
+    <link rel="stylesheet" href="lib/katex/katex.min.css" />
+
+    <!-- 2) Nuestra hoja de estilos (el tema "pizarra"). -->
+    <link rel="stylesheet" href="estilos.css" />
+  </head>
+
+  <body>
+    <!-- Aquí JavaScript va a dibujar todo el juego. Empieza vacío. -->
+    <div id="app"></div>
+
+    <!-- ===================================================================
+         Cargamos los archivos de JavaScript EN ORDEN. El orden importa:
+         cada archivo usa lo que definieron los anteriores.
+         =================================================================== -->
+
+    <!-- El motor matemático (parser, tablas de verdad, tautología...). -->
+    <script src="motor.js"></script>
+    <!-- Las reglas de inferencia (usan el motor). -->
+    <script src="reglas-inferencia.js"></script>
+    <!-- Las leyes de conjuntos (usan el motor). -->
+    <script src="leyes-conjuntos.js"></script>
+    <!-- Los datos del juego (niveles y retos). -->
+    <script src="retos.js"></script>
+
+    <!-- La librería KaTeX (guardada localmente). Debe cargarse antes que app.js. -->
+    <script src="lib/katex/katex.min.js"></script>
+
+    <!-- El juego: dibuja las pantallas y maneja la interacción. Va de ÚLTIMO. -->
+    <script src="app.js"></script>
+  </body>
+</html>

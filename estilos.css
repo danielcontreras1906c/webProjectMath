@@ -1,0 +1,534 @@
+/* ==========================================================================
+   estilos.css  —  EL DISEÑO (tema "pizarra / cuaderno de matemática")
+   Grupo 4 · "Constructor de Demostraciones"
+
+   Aquí definimos los COLORES, las FORMAS y las ANIMACIONES. El HTML dice QUÉ hay
+   y el CSS dice CÓMO SE VE. Está organizado por secciones para poder explicarlo.
+   ========================================================================== */
+
+/* --- Variables de color (para cambiar el tema en un solo lugar) --- */
+:root {
+  --pizarra: #2f4739; /* verde pizarra de fondo */
+  --pizarra-oscura: #223528; /* borde interno más oscuro */
+  --marco: #5a3d21; /* marco de madera */
+  --marco-claro: #7a5533;
+  --tiza: #f3f1e7; /* color "tiza" (texto principal) */
+  --tiza-tenue: #c9d3c4; /* tiza apagada (texto secundario) */
+  --tiza-amarilla: #ffe08a;
+  --tiza-rosa: #ffa8c5;
+  --tiza-azul: #9ad6e8;
+  --tiza-verde: #a7e0a0;
+  --tiza-roja: #ff9b8a;
+  --sombra: rgba(0, 0, 0, 0.35);
+}
+
+/* --- Reset suave y tipografías --- */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 24px 14px 60px;
+  /* Texto normal: una tipografía limpia y legible. */
+  font-family: "Segoe UI", "Trebuchet MS", system-ui, sans-serif;
+  color: var(--tiza);
+  /* El fondo simula la pared alrededor de la pizarra. */
+  background: #1c130b radial-gradient(circle at 50% 0%, #2a1c10, #140d07 70%);
+  min-height: 100vh;
+}
+
+/* Tipografía "de tiza" para títulos (se ve escrita a mano). */
+.tiza-font {
+  font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+}
+
+/* ==========================================================================
+   LA PIZARRA (contenedor principal)
+   ========================================================================== */
+.pizarra {
+  max-width: 920px;
+  margin: 0 auto;
+  background: var(--pizarra)
+    radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.05), transparent 60%);
+  border: 14px solid var(--marco); /* marco de madera */
+  border-radius: 14px;
+  /* Doble sombra: relieve del marco + sombra proyectada. */
+  box-shadow: inset 0 0 0 3px var(--pizarra-oscura), inset 0 0 40px rgba(0, 0, 0, 0.4),
+    0 18px 40px var(--sombra);
+  padding: 26px 26px 34px;
+  position: relative;
+}
+
+/* Vetas del marco de madera (arriba y abajo). */
+.pizarra::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 14px;
+  pointer-events: none;
+  background: linear-gradient(
+      180deg,
+      var(--marco-claro),
+      transparent 6%,
+      transparent 94%,
+      var(--marco-claro)
+    );
+  opacity: 0.35;
+}
+
+/* ==========================================================================
+   ENCABEZADO
+   ========================================================================== */
+.encabezado {
+  text-align: center;
+  border-bottom: 2px dashed rgba(243, 241, 231, 0.25);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+.encabezado h1 {
+  margin: 0;
+  font-size: 2rem;
+  color: var(--tiza-amarilla);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+.encabezado .sub {
+  margin: 6px 0 0;
+  color: var(--tiza-tenue);
+  font-size: 0.98rem;
+}
+
+/* Barra superior con puntaje y botón de menú. */
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.marcadores {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.chip {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(243, 241, 231, 0.25);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+}
+.chip b {
+  color: var(--tiza-amarilla);
+}
+
+/* ==========================================================================
+   BOTONES (estilo "tiza": contorno que se rellena al pasar el mouse)
+   ========================================================================== */
+.btn {
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--tiza);
+  background: transparent;
+  border: 2px solid var(--tiza-tenue);
+  border-radius: 10px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease, color 0.15s ease;
+}
+.btn:hover {
+  background: rgba(243, 241, 231, 0.12);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.primario {
+  border-color: var(--tiza-amarilla);
+  color: var(--tiza-amarilla);
+}
+.btn.primario:hover {
+  background: rgba(255, 224, 138, 0.16);
+}
+.btn.exito {
+  border-color: var(--tiza-verde);
+  color: var(--tiza-verde);
+}
+.btn.peligro {
+  border-color: var(--tiza-roja);
+  color: var(--tiza-roja);
+}
+.btn.chico {
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn.activo {
+  background: var(--tiza-amarilla);
+  color: #2a2213;
+  border-color: var(--tiza-amarilla);
+  font-weight: bold;
+}
+
+/* ==========================================================================
+   TARJETAS DE NIVEL (pantalla de inicio)
+   ========================================================================== */
+.grid-niveles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-top: 8px;
+}
+.tarjeta-nivel {
+  text-align: left;
+  border: 2px solid rgba(243, 241, 231, 0.3);
+  border-radius: 12px;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+.tarjeta-nivel:hover {
+  transform: translateY(-3px);
+  border-color: var(--tiza-amarilla);
+}
+.tarjeta-nivel .num {
+  font-size: 0.8rem;
+  color: var(--tiza-tenue);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.tarjeta-nivel h3 {
+  margin: 4px 0 8px;
+  color: var(--tiza-azul);
+}
+.tarjeta-nivel p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tiza-tenue);
+}
+.tarjeta-nivel .etiqueta {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 241, 231, 0.3);
+}
+
+/* ==========================================================================
+   PANEL DE JUEGO
+   ========================================================================== */
+.panel {
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(243, 241, 231, 0.18);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.panel h2 {
+  margin: 0 0 4px;
+  color: var(--tiza-amarilla);
+  font-size: 1.25rem;
+}
+.panel .descripcion {
+  color: var(--tiza-tenue);
+  font-size: 0.92rem;
+  margin: 0 0 6px;
+}
+
+.meta-caja {
+  text-align: center;
+  border: 2px dashed var(--tiza-amarilla);
+  border-radius: 10px;
+  padding: 10px;
+  margin: 10px 0;
+}
+.meta-caja .etq {
+  font-size: 0.8rem;
+  color: var(--tiza-tenue);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.meta-caja .formula {
+  font-size: 1.5rem;
+  margin-top: 4px;
+}
+
+/* Líneas de la demostración (numeradas, tipo cuaderno). */
+.lineas {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.linea {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  margin-bottom: 6px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  animation: aparecer 0.25s ease;
+}
+.linea:hover {
+  border-color: rgba(243, 241, 231, 0.3);
+}
+.linea.seleccionada {
+  border-color: var(--tiza-azul);
+  background: rgba(154, 214, 232, 0.14);
+}
+.linea .n {
+  color: var(--tiza-tenue);
+  font-variant-numeric: tabular-nums;
+  min-width: 26px;
+}
+.linea .formula {
+  font-size: 1.15rem;
+  flex: 1;
+}
+.linea .just {
+  font-size: 0.8rem;
+  color: var(--tiza-tenue);
+  font-style: italic;
+}
+.linea.premisa {
+  cursor: pointer;
+}
+.linea.es-meta {
+  border-color: var(--tiza-verde);
+  background: rgba(167, 224, 160, 0.14);
+}
+
+/* Paleta de reglas. */
+.paleta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+/* Opciones del modo conjuntos. */
+.opciones {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.opcion {
+  text-align: left;
+  border: 2px solid rgba(243, 241, 231, 0.3);
+  border-radius: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.14);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.opcion:hover {
+  border-color: var(--tiza-azul);
+}
+.opcion .ley {
+  font-size: 0.82rem;
+  color: var(--tiza-tenue);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.opcion .formula {
+  font-size: 1.25rem;
+  margin-top: 4px;
+}
+.opcion.mala {
+  border-color: var(--tiza-roja);
+  animation: temblar 0.3s;
+}
+.opcion.buena {
+  border-color: var(--tiza-verde);
+}
+
+/* Mensajes de retroalimentación. */
+.aviso {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+.aviso.ok {
+  background: rgba(167, 224, 160, 0.16);
+  border: 1px solid var(--tiza-verde);
+  color: var(--tiza-verde);
+}
+.aviso.error {
+  background: rgba(255, 155, 138, 0.14);
+  border: 1px solid var(--tiza-roja);
+  color: var(--tiza-roja);
+}
+.aviso.info {
+  background: rgba(154, 214, 232, 0.14);
+  border: 1px solid var(--tiza-azul);
+  color: var(--tiza-azul);
+}
+
+/* Tabla de verdad / pertenencia (comprobación). */
+.tabla-verdad {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-variant-numeric: tabular-nums;
+  overflow-x: auto;
+  display: block;
+}
+.tabla-verdad th,
+.tabla-verdad td {
+  border: 1px solid rgba(243, 241, 231, 0.25);
+  padding: 5px 10px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+.tabla-verdad th {
+  color: var(--tiza-amarilla);
+}
+.v {
+  color: var(--tiza-verde);
+  font-weight: bold;
+}
+.f {
+  color: var(--tiza-roja);
+  font-weight: bold;
+}
+
+/* ==========================================================================
+   PANTALLA DE VICTORIA (recompensa)
+   ========================================================================== */
+.victoria {
+  text-align: center;
+  padding: 30px 10px;
+  animation: aparecer 0.4s ease;
+}
+.victoria .estrella {
+  font-size: 3.4rem;
+  animation: brillar 1.2s ease-in-out infinite;
+}
+.victoria h2 {
+  color: var(--tiza-amarilla);
+  font-size: 2rem;
+  margin: 6px 0;
+}
+.victoria .puntos-gana {
+  font-size: 1.2rem;
+  color: var(--tiza-verde);
+}
+.acciones {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+/* Confeti de tiza (puntitos que caen). Se generan varios con retrasos. */
+.confeti {
+  position: fixed;
+  top: -10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  opacity: 0.9;
+  animation: caer linear forwards;
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* ==========================================================================
+   MODAL (tutorial "¿Cómo se juega?")
+   ========================================================================== */
+.fondo-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 60;
+}
+.modal {
+  max-width: 560px;
+  background: var(--pizarra);
+  border: 10px solid var(--marco);
+  border-radius: 12px;
+  padding: 22px;
+  box-shadow: 0 18px 40px var(--sombra);
+}
+.modal h2 {
+  color: var(--tiza-amarilla);
+  margin-top: 0;
+}
+.modal ol {
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.modal .cerrar {
+  text-align: right;
+  margin-top: 14px;
+}
+
+/* Pie de página. */
+.pie {
+  text-align: center;
+  color: var(--tiza-tenue);
+  font-size: 0.82rem;
+  margin-top: 18px;
+}
+
+/* ==========================================================================
+   ANIMACIONES
+   ========================================================================== */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes temblar {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+@keyframes brillar {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px var(--tiza-amarilla)); }
+  50% { transform: scale(1.15); filter: drop-shadow(0 0 14px var(--tiza-amarilla)); }
+}
+@keyframes caer {
+  to {
+    transform: translateY(105vh) rotate(360deg);
+    opacity: 0.2;
+  }
+}
+
+/* Respaldo de fórmula si KaTeX no cargara (para que nunca se rompa). */
+.mate-fallback {
+  font-family: "Cambria Math", "Segoe UI Symbol", serif;
+  font-size: 1.05em;
+}
+
+/* Ajustes para pantallas pequeñas (celulares). */
+@media (max-width: 560px) {
+  .encabezado h1 {
+    font-size: 1.5rem;
+  }
+  .meta-caja .formula {
+    font-size: 1.25rem;
+  }
+  .linea .just {
+    display: none; /* en móvil ocultamos la justificación para ahorrar espacio */
+  }
+}
