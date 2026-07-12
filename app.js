@@ -538,6 +538,8 @@
       '<div class="encabezado">' +
       '<h1 class="tiza-font">Constructor de Demostraciones</h1>' +
       '<p class="sub">Grupo 4 · Teoría de conjuntos y reglas de inferencia</p>' +
+      '<p class="sub">Integrantes: Daniel Rosales Contreras, Cristopher vargas Centeno, wilmer Guzman Perez</p>' +
+      '<p class="sub">Universidad Tecnica Nacional, UTN · 2026 II Cuatrimestre</p>' +
       "</div>"
     );
   }
@@ -587,8 +589,8 @@
 
   function pie() {
     return (
-      '<p class="pie">Hecho por el Grupo 4 · Motor de tablas de verdad + KaTeX · ' +
-      "Matemática para la Computación II</p>"
+      '<p class="pie">Hecho por el Grupo 4 · html, css, js + libreria KaTeX · ' +
+      "Matemática para la Computación II, Prof. Katherine Maria Rivas Rosales</p>" 
     );
   }
 
