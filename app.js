@@ -5,10 +5,23 @@
 //  ¿QUÉ HACE ESTE ARCHIVO?
 //  Es el "director de orquesta". Usa el motor, las reglas, las leyes y los datos
 //  para armar la experiencia:
-//     · Dibuja las pantallas (inicio, juego, victoria) dentro de <div id="app">.
-//     · Maneja los clics del usuario (elegir regla, aplicar, pistas, etc.).
-//     · Lleva el puntaje, la racha y guarda el MEJOR puntaje con localStorage.
+//     · Dibuja las pantallas (inicio, quiz, conjuntos, resumen) en <div id="app">.
+//     · Maneja los clics del usuario (responder, pistas, avanzar, etc.).
+//     · Lleva el puntaje, la racha, las estrellas por nivel y guarda el progreso
+//       con localStorage.
 //     · Muestra las fórmulas con KaTeX (con respaldo si KaTeX no cargara).
+//
+//  LOS DOS MODOS DE JUEGO:
+//   · modo "quiz" (niveles 1-2): preguntas de selección sobre reglas de
+//     inferencia. La respuesta correcta NO está guardada: el programa la
+//     CALCULA con el motor (una conclusión es correcta si (premisas) → opción
+//     es una tautología, el método del material del curso).
+//   · modo "conjuntos" (niveles 3-4): transformar una expresión hasta la meta
+//     eligiendo la ley válida; el motor comprueba cada paso por pertenencia.
+//
+//  IMPORTANTE (antes era un error): las opciones se BARAJAN con Fisher–Yates
+//  cada vez que se carga una pregunta o un paso, así la correcta nunca queda
+//  en una posición fija.
 //
 //  IDEA CLAVE DE PROGRAMACIÓN: hay UN objeto "estado" con toda la información
 //  del juego, y UNA función "render()" que vuelve a dibujar la pantalla según
@@ -22,7 +35,8 @@
   "use strict";
 
   const REGLAS = Reglas.REGLAS; // atajo al catálogo de reglas de inferencia
-  const CLAVE_MEJOR = "constructor_demostraciones_mejor"; // clave de localStorage
+  const CLAVE_GUARDADO = "constructor_demostraciones_v2"; // clave de localStorage
+  const CLAVE_VIEJA = "constructor_demostraciones_mejor"; // clave de la versión anterior
 
   // ==========================================================================
   //  UTILIDADES
@@ -62,20 +76,47 @@
     return '<span class="mate-fallback">' + esc(t) + "</span>";
   }
 
-  // Leer / guardar el mejor puntaje (localStorage = memoria del navegador).
+  // BARAJAR (Fisher–Yates): devuelve los índices 0..n-1 en orden aleatorio.
+  // Se usa para que la opción correcta NUNCA quede en una posición fija.
+  function mezclar(n) {
+    const orden = [];
+    for (let i = 0; i < n; i++) orden.push(i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const t = orden[i];
+      orden[i] = orden[j];
+      orden[j] = t;
+    }
+    return orden;
+  }
+
+  // Leer / guardar el PROGRESO (mejor puntaje + estrellas por nivel).
   // Va dentro de try/catch porque algunos navegadores BLOQUEAN localStorage
   // cuando la página se abre con doble clic (file://) o en modo privado. Si eso
-  // pasa, el juego sigue funcionando igual (solo no recuerda el mejor puntaje).
-  function leerMejor() {
+  // pasa, el juego sigue funcionando igual (solo no recuerda el progreso).
+  function leerProgreso() {
+    const base = { mejor: 0, niveles: {} };
     try {
-      return parseInt(localStorage.getItem(CLAVE_MEJOR) || "0", 10) || 0;
+      const crudo = localStorage.getItem(CLAVE_GUARDADO);
+      if (crudo) {
+        const dato = JSON.parse(crudo);
+        if (dato && typeof dato === "object") {
+          base.mejor = parseInt(dato.mejor, 10) || 0;
+          if (dato.niveles && typeof dato.niveles === "object")
+            base.niveles = dato.niveles;
+        }
+      } else {
+        // Migración: si existe el guardado de la versión anterior, lo heredamos.
+        base.mejor = parseInt(localStorage.getItem(CLAVE_VIEJA) || "0", 10) || 0;
+      }
     } catch (e) {
-      return 0;
+      /* sin problema: empezamos de cero */
     }
+    return base;
   }
-  function guardarMejor(valor) {
+  function guardarProgreso() {
     try {
-      localStorage.setItem(CLAVE_MEJOR, String(valor));
+      localStorage.setItem(CLAVE_GUARDADO, JSON.stringify(estado.progreso));
     } catch (e) {
       /* sin problema: simplemente no se guarda */
     }
@@ -85,32 +126,36 @@
   //  ESTADO DEL JUEGO (toda la información en un solo lugar)
   // ==========================================================================
   const estado = {
-    pantalla: "inicio", // 'inicio' | 'inferencia' | 'conjuntos' | 'victoria'
+    pantalla: "inicio", // 'inicio' | 'quiz' | 'conjuntos' | 'resumen'
     nivelIndex: 0,
     retoIndex: 0,
     puntos: 0,
     racha: 0,
-    mejor: leerMejor(),
+    progreso: leerProgreso(), // { mejor, niveles: { "1": estrellas, ... } }
     aviso: null, // { tipo:'ok'|'error'|'info', texto:'...' }
     modal: false, // mostrar el tutorial
+    delta: null, // último cambio de puntos (para la animación +N / −N)
 
-    // --- modo inferencia ---
-    lineas: [], // [{ arbol, texto, just }]
-    seleccion: [], // índices de líneas seleccionadas
-    reglaSel: null, // clave de la regla elegida
-    pendientes: null, // { tipo:'resultado'|'termino', lista:[...] }
-    terminos: [], // términos candidatos para Adición
-    verVerdad: false,
+    // Estadísticas del nivel en curso (para el resumen y las estrellas).
+    stats: { aciertos: 0, fallos: 0, rachaMax: 0, puntosInicio: 0 },
+
+    // --- compartido por quiz y conjuntos ---
+    orden: [], // orden BARAJADO de las opciones (índices reales)
+    descartadas: [], // opciones ya falladas (quedan deshabilitadas)
+
+    // --- modo quiz ---
+    acertada: null, // índice real de la opción correcta ya elegida
+    verComprobacion: false,
 
     // --- modo conjuntos ---
-    actualExpr: "", // expresión actual
+    actualExpr: "",
     pasoIndex: 0,
+    retoListo: false, // identidad demostrada; esperando "siguiente reto"
     comparacion: null, // tabla de comprobación a mostrar
     verPertenencia: false,
 
-    // --- victoria ---
-    motivoVictoria: "",
-    bonus: 0,
+    // --- resumen de nivel ---
+    estrellas: 0,
   };
 
   function nivelActual() {
@@ -127,77 +172,152 @@
     const niv = nivelActual();
     const reto = retoActual();
     estado.aviso = null;
-    estado.verVerdad = false;
+    estado.descartadas = [];
+    estado.verComprobacion = false;
     estado.verPertenencia = false;
     estado.comparacion = null;
 
-    if (niv.modo === "inferencia") {
-      estado.pantalla = "inferencia";
-      // Convertimos cada premisa en una línea con su árbol.
-      estado.lineas = reto.premisas.map(function (t) {
-        return { arbol: Motor.analizar(t), texto: t, just: "premisa" };
-      });
-      estado.seleccion = [];
-      estado.reglaSel = null;
-      estado.pendientes = null;
-      // Términos candidatos para Adición = las variables que aparecen en el reto.
-      const juntas = reto.premisas.concat([reto.meta]).map(Motor.analizar);
-      const setVars = new Set();
-      juntas.forEach(function (a) {
-        Motor.variablesDe(a).forEach(function (v) {
-          setVars.add(v);
-        });
-      });
-      estado.terminos = Array.from(setVars).sort().map(function (v) {
-        return { texto: v, arbol: { tipo: "var", nombre: v } };
-      });
+    if (niv.modo === "quiz") {
+      estado.pantalla = "quiz";
+      estado.acertada = null;
+      estado.orden = mezclar(reto.opciones.length); // ¡barajar las opciones!
     } else {
       estado.pantalla = "conjuntos";
       estado.actualExpr = reto.inicio;
       estado.pasoIndex = 0;
+      estado.retoListo = false;
+      estado.orden = mezclar(reto.pasos[0].opciones.length); // barajar el paso 1
     }
   }
 
   function iniciarNivel(i) {
     estado.nivelIndex = i;
     estado.retoIndex = 0;
+    estado.racha = 0;
+    estado.stats = {
+      aciertos: 0,
+      fallos: 0,
+      rachaMax: 0,
+      puntosInicio: estado.puntos,
+    };
     cargarReto();
     render();
   }
 
-  // ==========================================================================
-  //  TRANSICIÓN A VICTORIA (con recompensa)
-  // ==========================================================================
-  function irAVictoria(motivo, bonus) {
-    estado.puntos += bonus;
-    estado.bonus = bonus;
-    estado.motivoVictoria = motivo;
-    if (estado.puntos > estado.mejor) {
-      estado.mejor = estado.puntos;
-      guardarMejor(estado.mejor);
+  // Puntos: nunca bajan de 0. Guardamos el cambio en 'delta' para animarlo, y
+  // actualizamos el mejor puntaje al instante.
+  function sumar(p) {
+    estado.puntos = Math.max(0, estado.puntos + p);
+    estado.delta = p;
+    if (estado.puntos > estado.progreso.mejor) {
+      estado.progreso.mejor = estado.puntos;
+      guardarProgreso();
     }
-    estado.pantalla = "victoria";
+  }
+
+  function subirRacha() {
+    estado.racha++;
+    if (estado.racha > estado.stats.rachaMax)
+      estado.stats.rachaMax = estado.racha;
+  }
+
+  // ==========================================================================
+  //  FIN DE NIVEL: calcular estrellas, guardar progreso y mostrar el resumen
+  // ==========================================================================
+  function finalizarNivel() {
+    const niv = nivelActual();
+    const fallos = estado.stats.fallos;
+    // 3 estrellas = sin errores · 2 = máximo 2 errores · 1 = completado.
+    estado.estrellas = fallos === 0 ? 3 : fallos <= 2 ? 2 : 1;
+    const previas = estado.progreso.niveles[niv.id] || 0;
+    if (estado.estrellas > previas) {
+      estado.progreso.niveles[niv.id] = estado.estrellas;
+      guardarProgreso();
+    }
+    estado.pantalla = "resumen";
     lanzarConfeti();
     render();
   }
 
-  // Puntos: nunca bajan de 0.
-  function sumar(p) {
-    estado.puntos = Math.max(0, estado.puntos + p);
+  // ==========================================================================
+  //  EL "JUEZ" DEL QUIZ: decidir si una opción es correcta USANDO EL MOTOR
+  //  (no hay respuestas guardadas; se calcula con tablas de verdad)
+  // ==========================================================================
+  function esOpcionCorrecta(reto, opcion) {
+    if (reto.tipo === "conclusion") {
+      // Correcta ⟺ (premisas) → opción es una TAUTOLOGÍA (método del curso).
+      const prem = reto.premisas.map(Motor.analizar);
+      return Motor.implicaTautologicamente(prem, Motor.analizar(opcion.texto));
+    }
+    if (reto.tipo === "validez") {
+      // El motor decide si el razonamiento es válido; comparamos con la opción.
+      const prem = reto.premisas.map(Motor.analizar);
+      const valido = Motor.implicaTautologicamente(
+        prem,
+        Motor.analizar(reto.conclusion)
+      );
+      return (opcion.texto === "Válido") === valido;
+    }
+    // tipo "regla": ¿la regla elegida realmente produce esa conclusión?
+    return reglaProduce(opcion.regla, reto);
+  }
+
+  // ¿La regla 'clave' aplicada a las premisas produce exactamente la conclusión?
+  function reglaProduce(clave, reto) {
+    const r = REGLAS[clave];
+    if (!r) return false;
+    const prem = reto.premisas.map(Motor.analizar);
+    const concl = Motor.analizar(reto.conclusion);
+    if (r.necesitaTermino) {
+      // Adición: produce X ∨ T a partir de X (T es libre).
+      return (
+        prem.length === 1 &&
+        concl.tipo === "o" &&
+        Motor.igualEstructural(concl.a, prem[0])
+      );
+    }
+    if (r.lineas !== prem.length) return false; // usa otra cantidad de líneas
+    let resultados = r.aplicar(prem);
+    if (r.lineas === 2) resultados = resultados.concat(r.aplicar([prem[1], prem[0]]));
+    return resultados.some(function (x) {
+      return Motor.igualEstructural(x, concl);
+    });
+  }
+
+  // La fórmula "objetivo" cuya tabla se muestra en «Ver comprobación»:
+  // en preguntas de conclusión es la opción correcta; en las demás, la conclusión.
+  function objetivoComprobacion(reto) {
+    if (reto.tipo === "conclusion" && estado.acertada !== null)
+      return reto.opciones[estado.acertada].texto;
+    return reto.conclusion;
   }
 
   // ==========================================================================
   //  PANTALLA: INICIO
   // ==========================================================================
+  function estrellasHTML(n) {
+    let s = "";
+    for (let i = 1; i <= 3; i++)
+      s += '<span class="' + (i <= n ? "estrella-llena" : "estrella-vacia") + '">★</span>';
+    return s;
+  }
+
   function vistaInicio() {
     const tarjetas = NIVELES.map(function (niv, i) {
-      const etq = niv.modo === "inferencia" ? "Reglas de inferencia" : "Leyes de conjuntos";
+      const etq = niv.modo === "quiz" ? "Quiz de inferencia" : "Leyes de conjuntos";
+      const ganadas = estado.progreso.niveles[niv.id] || 0;
+      const progresoNivel = ganadas
+        ? '<span class="estrellas-mini">' + estrellasHTML(ganadas) + "</span>"
+        : '<span class="estrellas-mini sin-jugar">Sin jugar</span>';
       return (
         '<button class="tarjeta-nivel" data-accion="jugar-nivel" data-nivel="' + i + '">' +
         '<div class="num">Nivel ' + niv.id + "</div>" +
         "<h3>" + esc(niv.titulo) + "</h3>" +
         "<p>" + esc(niv.descripcion) + "</p>" +
+        '<div class="tarjeta-pie">' +
         '<span class="etiqueta">' + etq + " · " + niv.retos.length + " retos</span>" +
+        progresoNivel +
+        "</div>" +
         "</button>"
       );
     }).join("");
@@ -207,9 +327,9 @@
       barra(false) +
       '<div class="panel">' +
       "<h2>¿De qué trata?</h2>" +
-      '<p class="descripcion">Demuestra teoremas paso a paso. El programa NO tiene respuestas guardadas: ' +
+      '<p class="descripcion">Pon a prueba la lógica y los conjuntos. El programa NO tiene respuestas guardadas: ' +
       "comprueba de verdad cada jugada usando <b>tablas de verdad</b> (para lógica) y <b>tablas de pertenencia</b> " +
-      "(para conjuntos), tal como enseña el material del curso.</p>" +
+      "(para conjuntos), tal como enseña el material del curso. Y las opciones se barajan: ¡no hay patrón que memorizar!</p>" +
       '<div class="acciones" style="justify-content:flex-start">' +
       '<button class="btn primario" data-accion="tutorial">¿Cómo se juega?</button>' +
       "</div>" +
@@ -221,94 +341,82 @@
   }
 
   // ==========================================================================
-  //  PANTALLA: JUEGO (modo INFERENCIA)
+  //  PANTALLA: JUEGO (modo QUIZ)
   // ==========================================================================
-  function vistaInferencia() {
+  function vistaQuiz() {
     const niv = nivelActual();
     const reto = retoActual();
-    const meta = Motor.analizar(reto.meta);
+    const total = niv.retos.length;
+    const respondida = estado.acertada !== null;
 
-    // Lista de líneas (premisas + derivadas), todas seleccionables.
-    const lineasHTML = estado.lineas.map(function (l, idx) {
-      const sel = estado.seleccion.indexOf(idx) >= 0;
-      const esMeta = Motor.equivalentes(l.arbol, meta);
+    // Premisas mostradas como líneas numeradas (con KaTeX).
+    const premisasHTML = reto.premisas.map(function (p, i) {
       return (
-        '<li class="linea ' + (sel ? "seleccionada " : "") + (esMeta ? "es-meta " : "") +
-        (l.just === "premisa" ? "premisa" : "") + '" data-accion="sel-linea" data-idx="' + idx + '">' +
-        '<span class="n">(' + (idx + 1) + ")</span>" +
-        '<span class="formula">' + mate(l.texto) + "</span>" +
-        '<span class="just">' + esc(l.just) + "</span>" +
-        "</li>"
+        '<div class="premisa"><span class="n">(' + (i + 1) + ")</span>" +
+        '<span class="formula">' + mate(p) + "</span></div>"
       );
     }).join("");
 
-    // Paleta de reglas disponibles en el nivel.
-    const paletaHTML = niv.reglas.map(function (clave) {
-      const r = REGLAS[clave];
+    // En preguntas de regla/validez también se muestra la conclusión.
+    let conclusionHTML = "";
+    if (reto.tipo === "regla" || reto.tipo === "validez") {
+      conclusionHTML =
+        '<div class="premisa conclusion"><span class="n">∴</span>' +
+        '<span class="formula">' + mate(reto.conclusion) + "</span></div>";
+    }
+
+    // Opciones EN EL ORDEN BARAJADO. 'data-i' lleva el índice REAL.
+    const opcionesHTML = estado.orden.map(function (iReal) {
+      const op = reto.opciones[iReal];
+      let clase = "opcion";
+      if (estado.acertada === iReal) clase += " correcta";
+      if (estado.descartadas.indexOf(iReal) >= 0) clase += " descartada";
+      const bloqueada = respondida || estado.descartadas.indexOf(iReal) >= 0;
+      const contenido =
+        reto.tipo === "conclusion"
+          ? '<div class="formula">' + mate(op.texto) + "</div>"
+          : '<div class="texto-opcion">' + esc(op.texto) + "</div>";
       return (
-        '<button class="btn chico ' + (estado.reglaSel === clave ? "activo" : "") +
-        '" data-accion="sel-regla" data-regla="' + clave + '" title="' + esc(r.descripcion) + '">' +
-        esc(r.nombre) + "</button>"
+        '<button class="' + clase + '" data-accion="responder" data-i="' + iReal +
+        '"' + (bloqueada ? " disabled" : "") + ">" + contenido + "</button>"
       );
     }).join("");
 
-    // Panel de "pendientes": elegir resultado (cuando hay varios) o término (Adición).
-    let pendientesHTML = "";
-    if (estado.pendientes && estado.pendientes.tipo === "resultado") {
-      const ops = estado.pendientes.lista.map(function (arbol, i) {
-        return (
-          '<button class="btn chico" data-accion="elegir-resultado" data-i="' + i + '">' +
-          mate(Motor.aTexto(arbol, "logica")) + "</button>"
-        );
-      }).join("");
-      pendientesHTML =
-        '<div class="aviso info">Esa regla da varios resultados. ¿Cuál quieres agregar? ' +
-        '<div class="paleta">' + ops + "</div></div>";
-    } else if (estado.pendientes && estado.pendientes.tipo === "termino") {
-      const ops = estado.terminos.map(function (t, i) {
-        return (
-          '<button class="btn chico" data-accion="elegir-termino" data-i="' + i + '">' +
-          mate(t.texto) + "</button>"
-        );
-      }).join("");
-      pendientesHTML =
-        '<div class="aviso info">Adición: elige qué agregar con «∨». ' +
-        '<div class="paleta">' + ops + "</div></div>";
+    // Al acertar: explicación + comprobación opcional + botón para avanzar.
+    let despuesHTML = "";
+    if (respondida) {
+      const esUltima = estado.retoIndex >= total - 1;
+      despuesHTML =
+        '<div class="explicacion">📘 ' + esc(reto.explicacion) + "</div>" +
+        '<div class="acciones" style="justify-content:flex-start">' +
+        '<button class="btn exito" data-accion="sig-pregunta">' +
+        (esUltima ? "Ver resumen del nivel 🏁" : "Siguiente pregunta ▶") +
+        "</button>" +
+        '<button class="btn chico" data-accion="ver-comprobacion">' +
+        (estado.verComprobacion ? "Ocultar" : "Ver") + " comprobación</button>" +
+        "</div>" +
+        (estado.verComprobacion
+          ? tablaVerdadTeorema(reto.premisas, objetivoComprobacion(reto))
+          : "");
     }
-
-    // Comprobación por tabla de verdad (opcional).
-    let verdadHTML = "";
-    if (estado.verVerdad) {
-      verdadHTML = tablaVerdadTeorema(reto);
-    }
-
-    const botonFalacia = reto.permiteFalacia
-      ? '<button class="btn peligro" data-accion="falacia">Declarar falacia</button>'
-      : "";
 
     return (
       encabezado() +
       barra(true) +
+      progresoHTML("Pregunta", estado.retoIndex, total, respondida) +
       '<div class="panel">' +
       "<h2>" + esc(niv.titulo) + " · " + esc(reto.nombre) + "</h2>" +
-      '<p class="descripcion">' + esc(niv.descripcion) + "</p>" +
-      '<div class="meta-caja"><div class="etq">Meta a demostrar</div>' +
-      '<div class="formula">' + mate(reto.meta) + "</div></div>" +
-      '<ul class="lineas">' + lineasHTML + "</ul>" +
+      '<p class="pregunta">' + esc(reto.pregunta) + "</p>" +
+      '<div class="premisas">' + premisasHTML + conclusionHTML + "</div>" +
       avisoHTML() +
-      pendientesHTML +
-      '<p class="descripcion">1) Elige una regla &nbsp; 2) Selecciona la(s) línea(s) &nbsp; 3) Aplica.</p>' +
-      '<div class="paleta">' + paletaHTML + "</div>" +
-      '<div class="acciones" style="justify-content:flex-start">' +
-      '<button class="btn primario" data-accion="aplicar">Aplicar regla</button>' +
-      '<button class="btn" data-accion="pista">💡 Pista</button>' +
-      botonFalacia +
-      '<button class="btn chico" data-accion="ver-verdad">' +
-      (estado.verVerdad ? "Ocultar" : "Ver") + " comprobación</button>" +
+      '<div class="opciones">' + opcionesHTML + "</div>" +
+      (respondida
+        ? ""
+        : '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
+          '<button class="btn" data-accion="pista">💡 Pista</button>' +
+          "</div>") +
+      despuesHTML +
       "</div>" +
-      verdadHTML +
-      "</div>" +
-      controlesReto() +
       pie()
     );
   }
@@ -319,13 +427,19 @@
   function vistaConjuntos() {
     const niv = nivelActual();
     const reto = retoActual();
-    const paso = reto.pasos[estado.pasoIndex];
+    const total = niv.retos.length;
+    const paso = reto.pasos[Math.min(estado.pasoIndex, reto.pasos.length - 1)];
 
-    // Opciones del paso actual (una es correcta; las otras son trampas que el
-    // motor rechaza por tabla de pertenencia).
-    const opcionesHTML = paso.opciones.map(function (op, i) {
+    // Opciones del paso actual EN ORDEN BARAJADO (una es correcta; las otras
+    // son trampas que el motor rechaza por tabla de pertenencia).
+    const opcionesHTML = estado.orden.map(function (iReal) {
+      const op = paso.opciones[iReal];
+      let clase = "opcion";
+      if (estado.descartadas.indexOf(iReal) >= 0) clase += " descartada";
+      const bloqueada = estado.retoListo || estado.descartadas.indexOf(iReal) >= 0;
       return (
-        '<button class="opcion" data-accion="sel-opcion" data-i="' + i + '">' +
+        '<button class="' + clase + '" data-accion="sel-opcion" data-i="' + iReal +
+        '"' + (bloqueada ? " disabled" : "") + ">" +
         '<div class="ley">' + esc(op.ley) + "</div>" +
         '<div class="formula">' + mate(op.expr) + "</div>" +
         "</button>"
@@ -337,9 +451,24 @@
       comprobacionHTML = tablaPertenenciaHTML(estado.comparacion);
     }
 
+    // Al demostrar la identidad: botón para avanzar (o ver el resumen).
+    let avanceHTML = "";
+    if (estado.retoListo) {
+      const esUltimo = estado.retoIndex >= total - 1;
+      avanceHTML =
+        '<div class="acciones" style="justify-content:flex-start">' +
+        '<button class="btn exito" data-accion="sig-pregunta">' +
+        (esUltimo ? "Ver resumen del nivel 🏁" : "Siguiente reto ▶") +
+        "</button>" +
+        '<button class="btn chico" data-accion="ver-pertenencia">' +
+        (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
+        "</div>";
+    }
+
     return (
       encabezado() +
       barra(true) +
+      progresoHTML("Reto", estado.retoIndex, total, estado.retoListo) +
       '<div class="panel">' +
       "<h2>" + esc(niv.titulo) + " · " + esc(reto.nombre) + "</h2>" +
       '<p class="descripcion">' + esc(niv.descripcion) + "</p>" +
@@ -347,50 +476,54 @@
       '<div class="formula">' + mate(reto.meta) + "</div></div>" +
       '<div class="panel" style="text-align:center">' +
       '<div class="etq" style="font-size:.8rem;color:var(--tiza-tenue)">Expresión actual (paso ' +
-      (estado.pasoIndex + 1) + " de " + reto.pasos.length + ")</div>" +
+      (Math.min(estado.pasoIndex, reto.pasos.length - 1) + 1) + " de " + reto.pasos.length + ")</div>" +
       '<div class="formula" style="font-size:1.6rem;margin-top:6px">' + mate(estado.actualExpr) + "</div>" +
       "</div>" +
       avisoHTML() +
-      '<p class="descripcion">Elige la transformación válida (las trampas no son iguales):</p>' +
-      '<div class="opciones">' + opcionesHTML + "</div>" +
-      '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
-      '<button class="btn" data-accion="pista">💡 Pista</button>' +
-      '<button class="btn chico" data-accion="ver-pertenencia">' +
-      (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
-      "</div>" +
+      (estado.retoListo
+        ? avanceHTML
+        : '<p class="descripcion">Elige la transformación válida (las trampas no son iguales):</p>' +
+          '<div class="opciones">' + opcionesHTML + "</div>" +
+          '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
+          '<button class="btn" data-accion="pista">💡 Pista</button>' +
+          '<button class="btn chico" data-accion="ver-pertenencia">' +
+          (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
+          '<button class="btn chico" data-accion="reintentar">↺ Reiniciar reto</button>' +
+          "</div>") +
       comprobacionHTML +
       "</div>" +
-      controlesReto() +
       pie()
     );
   }
 
   // ==========================================================================
-  //  PANTALLA: VICTORIA
+  //  PANTALLA: RESUMEN DE NIVEL (estrellas + estadísticas)
   // ==========================================================================
-  function vistaVictoria() {
+  function vistaResumen() {
     const niv = nivelActual();
-    const hayMasRetos = estado.retoIndex < niv.retos.length - 1;
     const hayMasNiveles = estado.nivelIndex < NIVELES.length - 1;
+    const ganados = Math.max(0, estado.puntos - estado.stats.puntosInicio);
 
     let acciones = "";
-    if (hayMasRetos)
-      acciones += '<button class="btn exito" data-accion="sig-reto">Siguiente reto ▶</button>';
-    else if (hayMasNiveles)
+    if (hayMasNiveles)
       acciones += '<button class="btn exito" data-accion="sig-nivel">Siguiente nivel ▶</button>';
-    acciones += '<button class="btn" data-accion="reintentar">Repetir reto</button>';
+    acciones += '<button class="btn" data-accion="repetir-nivel">↺ Repetir nivel</button>';
     acciones += '<button class="btn" data-accion="menu">Menú</button>';
 
     return (
       encabezado() +
       barra(true) +
       '<div class="victoria">' +
-      '<div class="estrella">⭐</div>' +
-      "<h2>" + esc(estado.motivoVictoria) + "</h2>" +
-      '<p class="puntos-gana">+' + estado.bonus + " puntos</p>" +
-      (!hayMasRetos && !hayMasNiveles
-        ? "<p>¡Completaste todos los niveles! 🎓</p>"
-        : "") +
+      '<div class="estrellas-grandes">' + estrellasHTML(estado.estrellas) + "</div>" +
+      "<h2>¡Nivel " + niv.id + " completado!</h2>" +
+      '<p class="puntos-gana">+' + ganados + " puntos en este nivel</p>" +
+      '<div class="resumen-stats">' +
+      '<div class="stat"><div class="valor">' + estado.stats.aciertos + '</div><div class="etq">aciertos</div></div>' +
+      '<div class="stat"><div class="valor">' + estado.stats.fallos + '</div><div class="etq">errores</div></div>' +
+      '<div class="stat"><div class="valor">' + estado.stats.rachaMax + '</div><div class="etq">racha máx.</div></div>' +
+      '<div class="stat"><div class="valor">' + estado.puntos + '</div><div class="etq">puntos totales</div></div>' +
+      "</div>" +
+      (!hayMasNiveles ? "<p>¡Completaste todos los niveles! 🎓</p>" : "") +
       '<div class="acciones">' + acciones + "</div>" +
       "</div>" +
       pie()
@@ -398,7 +531,7 @@
   }
 
   // ==========================================================================
-  //  PARTES REUTILIZABLES (encabezado, barra, avisos, tablas, pie, modal)
+  //  PARTES REUTILIZABLES (encabezado, barra, progreso, avisos, tablas, pie)
   // ==========================================================================
   function encabezado() {
     return (
@@ -409,12 +542,23 @@
     );
   }
 
+  // Barra superior con los marcadores. Si acaba de cambiar el puntaje
+  // (estado.delta), el chip de puntos "salta" y muestra un +N / −N flotante.
   function barra(enJuego) {
+    let flotante = "";
+    let bump = "";
+    if (estado.delta !== null) {
+      const positivo = estado.delta > 0;
+      flotante =
+        '<span class="flotante ' + (positivo ? "gana" : "pierde") + '">' +
+        (positivo ? "+" : "") + estado.delta + "</span>";
+      bump = " bump";
+    }
     const marcadores =
       '<div class="marcadores">' +
-      '<span class="chip">Puntos: <b>' + estado.puntos + "</b></span>" +
-      '<span class="chip">Racha: <b>' + estado.racha + "</b></span>" +
-      '<span class="chip">Mejor: <b>' + estado.mejor + "</b></span>" +
+      '<span class="chip' + bump + '">⭐ Puntos: <b>' + estado.puntos + "</b>" + flotante + "</span>" +
+      '<span class="chip">🔥 Racha: <b>' + estado.racha + "</b></span>" +
+      '<span class="chip">🏆 Mejor: <b>' + estado.progreso.mejor + "</b></span>" +
       "</div>";
     const boton = enJuego
       ? '<button class="btn chico" data-accion="menu">⬅ Menú</button>'
@@ -422,19 +566,22 @@
     return '<div class="barra">' + marcadores + boton + "</div>";
   }
 
+  // Barra de progreso del nivel: "Pregunta 3 de 7" + relleno proporcional.
+  function progresoHTML(etiqueta, indice, total, actualLista) {
+    const hechas = indice + (actualLista ? 1 : 0);
+    const pct = Math.round((hechas / total) * 100);
+    return (
+      '<div class="progreso">' +
+      '<span class="progreso-texto">' + etiqueta + " " + (indice + 1) + " de " + total + "</span>" +
+      '<div class="progreso-barra"><div class="progreso-relleno" style="width:' + pct + '%"></div></div>' +
+      "</div>"
+    );
+  }
+
   function avisoHTML() {
     if (!estado.aviso) return "";
     return (
       '<div class="aviso ' + estado.aviso.tipo + '">' + estado.aviso.texto + "</div>"
-    );
-  }
-
-  // Botones comunes de un reto (reiniciar).
-  function controlesReto() {
-    return (
-      '<div class="acciones" style="justify-content:center">' +
-      '<button class="btn chico" data-accion="reintentar">↺ Reiniciar reto</button>' +
-      "</div>"
     );
   }
 
@@ -446,19 +593,19 @@
   }
 
   // Tabla de verdad que comprueba el TEOREMA completo:
-  //   (premisa1 ∧ premisa2 ∧ ...) → meta
-  // Si es tautología (última columna toda V) → el teorema es VÁLIDO.
+  //   (premisa1 ∧ premisa2 ∧ ...) → objetivo
+  // Si es tautología (última columna toda V) → el razonamiento es VÁLIDO.
   // Si hay una fila F → es una FALACIA (esa fila es el contraejemplo).
-  function tablaVerdadTeorema(reto) {
-    const premisas = reto.premisas.map(Motor.analizar);
-    const meta = Motor.analizar(reto.meta);
+  function tablaVerdadTeorema(premisasTextos, objetivoTexto) {
+    const premisas = premisasTextos.map(Motor.analizar);
+    const objetivo = Motor.analizar(objetivoTexto);
     let antecedente = premisas[0];
     for (let k = 1; k < premisas.length; k++)
       antecedente = { tipo: "y", a: antecedente, b: premisas[k] };
-    const implicacion = { tipo: "imp", a: antecedente, b: meta };
+    const implicacion = { tipo: "imp", a: antecedente, b: objetivo };
     const tabla = Motor.tablaDeVerdad(implicacion);
 
-    let filas = tabla.filas.map(function (f) {
+    const filas = tabla.filas.map(function (f) {
       const celdasVars = tabla.variables.map(function (v) {
         return "<td>" + boolCelda(f.asignacion[v]) + "</td>";
       }).join("");
@@ -471,18 +618,18 @@
     const cabecera =
       tabla.variables.map(function (v) {
         return "<th>" + v + "</th>";
-      }).join("") + "<th>(Premisas) → Meta</th>";
+      }).join("") + "<th>(Premisas) → Conclusión</th>";
 
     return (
       '<div class="aviso info" style="margin-top:12px">' +
-      "<b>Comprobación (método del curso):</b> el teorema es válido ⟺ la última columna es " +
+      "<b>Comprobación (método del curso):</b> el razonamiento es válido ⟺ la última columna es " +
       "<span class='v'>V</span> en todas las filas (una tautología)." +
       "</div>" +
       '<table class="tabla-verdad"><thead><tr>' + cabecera + "</tr></thead><tbody>" +
       filas + "</tbody></table>" +
       '<p class="descripcion">Resultado: ' +
       (esTaut
-        ? "<span class='v'>es tautología → teorema VÁLIDO</span>"
+        ? "<span class='v'>es tautología → razonamiento VÁLIDO</span>"
         : "<span class='f'>NO es tautología → es una FALACIA</span>") +
       "</p>"
     );
@@ -526,17 +673,19 @@
   function modalTutorial() {
     return (
       '<div class="fondo-modal" data-accion="cerrar-modal">' +
-      '<div class="modal" data-stop="1">' +
+      '<div class="modal">' +
       "<h2>¿Cómo se juega?</h2>" +
       "<ol>" +
-      "<li><b>Reglas de inferencia:</b> tienes premisas y una meta. Elige una regla " +
-      "(Modus Ponens, etc.), selecciona las líneas y presiona <i>Aplicar</i>. Repite hasta " +
-      "llegar a la meta. ¡Cuidado! algunos teoremas son <b>falacias</b>: si no se puede, " +
-      "declara falacia.</li>" +
-      "<li><b>Leyes de conjuntos:</b> transforma la expresión eligiendo la opción válida. " +
-      "Las trampas no son iguales y el programa las rechaza.</li>" +
-      "<li>Ganas <b>puntos</b> por cada paso correcto. Usa <b>💡 Pista</b> si te atoras y " +
-      "<b>Ver comprobación</b> para ver la tabla que lo demuestra.</li>" +
+      "<li><b>Quiz de inferencia (niveles 1 y 2):</b> lee las premisas y responde. " +
+      "Hay tres tipos de pregunta: elegir la <b>conclusión</b> correcta, identificar la " +
+      "<b>regla</b> usada, y decidir si un razonamiento es <b>válido o falacia</b>. " +
+      "Las opciones se barajan cada vez.</li>" +
+      "<li><b>Leyes de conjuntos (niveles 3 y 4):</b> transforma la expresión eligiendo " +
+      "la ley válida en cada paso. Las trampas no son iguales y el programa las rechaza " +
+      "con la tabla de pertenencia.</li>" +
+      "<li>Ganas <b>puntos</b> por acierto (con bono por <b>racha</b>) y pierdes 5 por error. " +
+      "Al final de cada nivel recibes <b>estrellas</b> (3 = sin errores). Usa <b>💡 Pista</b> " +
+      "si te atoras y <b>Ver comprobación</b> para ver la tabla que lo demuestra.</li>" +
       "</ol>" +
       '<div class="cerrar"><button class="btn primario" data-accion="cerrar-modal">¡Entendido!</button></div>' +
       "</div></div>"
@@ -549,12 +698,15 @@
   function render() {
     let html = '<div class="pizarra">';
     if (estado.pantalla === "inicio") html += vistaInicio();
-    else if (estado.pantalla === "inferencia") html += vistaInferencia();
+    else if (estado.pantalla === "quiz") html += vistaQuiz();
     else if (estado.pantalla === "conjuntos") html += vistaConjuntos();
-    else if (estado.pantalla === "victoria") html += vistaVictoria();
+    else if (estado.pantalla === "resumen") html += vistaResumen();
     html += "</div>";
     if (estado.modal) html += modalTutorial();
     document.getElementById("app").innerHTML = html;
+    // El +N flotante ya quedó dibujado: lo limpiamos para que no se repita en
+    // el siguiente render (la animación corre una sola vez).
+    estado.delta = null;
   }
 
   // ==========================================================================
@@ -570,48 +722,35 @@
         estado.modal = true;
         return render();
       case "cerrar-modal":
-        // Sólo cerrar si se hizo clic en el fondo o en el botón (no dentro del cuadro).
-        if (el.getAttribute("data-accion") === "cerrar-modal") {
-          estado.modal = false;
-          return render();
-        }
-        return;
+        // Cerrar SÓLO si el clic fue directamente en el fondo oscuro o en el
+        // botón "¡Entendido!". Un clic dentro del cuadro no debe cerrarlo.
+        if (el.classList.contains("fondo-modal") && e.target !== el) return;
+        estado.modal = false;
+        return render();
       case "jugar-nivel":
         return iniciarNivel(parseInt(el.getAttribute("data-nivel"), 10));
       case "menu":
         estado.pantalla = "inicio";
+        estado.aviso = null;
         return render();
       case "reintentar":
         cargarReto();
         return render();
-      case "sig-reto":
-        estado.retoIndex++;
-        cargarReto();
-        return render();
+      case "sig-pregunta":
+        return siguienteReto();
       case "sig-nivel":
         return iniciarNivel(estado.nivelIndex + 1);
+      case "repetir-nivel":
+        return iniciarNivel(estado.nivelIndex);
 
-      // ---- inferencia ----
-      case "sel-regla":
-        estado.reglaSel = el.getAttribute("data-regla");
-        estado.pendientes = null;
-        estado.aviso = null;
+      // ---- quiz ----
+      case "responder":
+        return responderQuiz(parseInt(el.getAttribute("data-i"), 10));
+      case "ver-comprobacion":
+        estado.verComprobacion = !estado.verComprobacion;
         return render();
-      case "sel-linea":
-        return toggleLinea(parseInt(el.getAttribute("data-idx"), 10));
-      case "aplicar":
-        return aplicarRegla();
-      case "elegir-resultado":
-        return agregarPendiente(parseInt(el.getAttribute("data-i"), 10));
-      case "elegir-termino":
-        return aplicarAdicion(parseInt(el.getAttribute("data-i"), 10));
-      case "falacia":
-        return declararFalacia();
       case "pista":
         return darPista();
-      case "ver-verdad":
-        estado.verVerdad = !estado.verVerdad;
-        return render();
 
       // ---- conjuntos ----
       case "sel-opcion":
@@ -622,188 +761,59 @@
     }
   }
 
-  // Evitar que un clic DENTRO del cuadro del modal lo cierre.
-  function onClickModalStop(e) {
-    if (e.target.closest('[data-stop="1"]') && !e.target.closest("[data-accion]")) {
-      e.stopPropagation();
-    }
+  // Avanzar al siguiente reto/pregunta; si era el último, mostrar el resumen.
+  function siguienteReto() {
+    const niv = nivelActual();
+    if (estado.retoIndex >= niv.retos.length - 1) return finalizarNivel();
+    estado.retoIndex++;
+    cargarReto();
+    render();
   }
 
   // ==========================================================================
-  //  ACCIONES DEL MODO INFERENCIA
+  //  ACCIONES DEL MODO QUIZ
   // ==========================================================================
-  function toggleLinea(idx) {
-    const pos = estado.seleccion.indexOf(idx);
-    if (pos >= 0) estado.seleccion.splice(pos, 1);
-    else estado.seleccion.push(idx);
-    render();
-  }
-
-  function aplicarRegla() {
-    if (!estado.reglaSel) {
-      estado.aviso = { tipo: "error", texto: "Primero elige una regla." };
-      return render();
-    }
-    const regla = REGLAS[estado.reglaSel];
-    if (estado.seleccion.length !== regla.lineas) {
-      estado.aviso = {
-        tipo: "error",
-        texto:
-          "«" + regla.nombre + "» usa " + regla.lineas +
-          " línea(s). Seleccionaste " + estado.seleccion.length + ".",
-      };
-      return render();
-    }
-
-    // Adición necesita elegir un término: mostramos el selector.
-    if (regla.necesitaTermino) {
-      estado.pendientes = { tipo: "termino" };
-      return render();
-    }
-
-    const sel = estado.seleccion.map(function (i) {
-      return estado.lineas[i].arbol;
-    });
-    const resultados = regla.aplicar(sel);
-
-    if (resultados.length === 0) {
-      sumar(-5);
-      estado.racha = 0;
-      estado.aviso = {
-        tipo: "error",
-        texto: "Esa regla no se puede aplicar a esas líneas. (−5 puntos)",
-      };
-      return render();
-    }
-    if (resultados.length === 1) {
-      return agregarLinea(resultados[0]);
-    }
-    // Varios resultados posibles: que el jugador elija.
-    estado.pendientes = { tipo: "resultado", lista: resultados };
-    render();
-  }
-
-  function agregarPendiente(i) {
-    const arbol = estado.pendientes.lista[i];
-    estado.pendientes = null;
-    agregarLinea(arbol);
-  }
-
-  function aplicarAdicion(i) {
-    const regla = REGLAS[estado.reglaSel];
-    const sel = estado.seleccion.map(function (k) {
-      return estado.lineas[k].arbol;
-    });
-    const resultados = regla.aplicar(sel, { termino: estado.terminos[i].arbol });
-    estado.pendientes = null;
-    if (resultados.length) agregarLinea(resultados[0]);
-  }
-
-  function agregarLinea(arbol) {
-    const regla = REGLAS[estado.reglaSel];
-    const sel = estado.seleccion.map(function (i) {
-      return estado.lineas[i].arbol;
-    });
-
-    // Red de seguridad: el motor confirma que el paso es válido.
-    if (!Reglas.pasoEsValido(sel, arbol)) {
-      estado.aviso = { tipo: "error", texto: "Ese paso no es válido." };
-      return render();
-    }
-    // ¿Ya existe esa línea? (evitar repetidos)
-    const yaEsta = estado.lineas.some(function (l) {
-      return Motor.igualEstructural(l.arbol, arbol);
-    });
-    if (yaEsta) {
-      estado.aviso = { tipo: "info", texto: "Esa línea ya estaba. Prueba otra." };
-      return render();
-    }
-
-    // Justificación tipo cuaderno: "Modus Ponens de (1) y (3)".
-    const nums = estado.seleccion.map(function (i) {
-      return "(" + (i + 1) + ")";
-    }).join(" y ");
-    estado.lineas.push({
-      arbol: arbol,
-      texto: Motor.aTexto(arbol, "logica"),
-      just: regla.nombre + " de " + nums,
-    });
-
-    estado.racha++;
-    sumar(10 + Math.max(0, estado.racha - 1) * 2); // paso válido + bono por racha
-    estado.seleccion = [];
-    estado.reglaSel = null;
-    estado.aviso = { tipo: "ok", texto: "✔ ¡Paso válido!" };
-
-    // ¿Llegamos a la meta?
-    const meta = Motor.analizar(retoActual().meta);
-    if (Reglas.metaAlcanzada(arbol, meta)) {
-      return irAVictoria("¡Demostración completa!", 40);
-    }
-    render();
-  }
-
-  function declararFalacia() {
+  function responderQuiz(iReal) {
     const reto = retoActual();
-    if (reto.esFalacia) {
-      irAVictoria("¡Falacia detectada! Las premisas no implican la conclusión.", 40);
+    if (estado.acertada !== null) return; // ya respondida
+    if (estado.descartadas.indexOf(iReal) >= 0) return; // ya descartada
+
+    const opcion = reto.opciones[iReal];
+
+    // EL MOTOR decide si la opción es correcta (tablas de verdad, no datos).
+    if (esOpcionCorrecta(reto, opcion)) {
+      estado.acertada = iReal;
+      estado.stats.aciertos++;
+      subirRacha();
+      sumar(15 + Math.max(0, estado.racha - 1) * 2); // acierto + bono por racha
+      estado.aviso = { tipo: "ok", texto: "✔ ¡Correcto!" };
     } else {
-      sumar(-5);
+      estado.descartadas.push(iReal);
+      estado.stats.fallos++;
       estado.racha = 0;
+      sumar(-5);
       estado.aviso = {
         tipo: "error",
-        texto: "No es falacia: este teorema SÍ se puede demostrar. Sigue intentando. (−5)",
+        texto: "✘ Esa no es. La opción queda descartada; intenta otra. (−5)",
       };
-      render();
     }
+    render();
   }
 
   function darPista() {
-    const niv = nivelActual();
-    const reto = retoActual();
-
-    if (niv.modo === "conjuntos") {
-      estado.aviso = { tipo: "info", texto: "💡 " + reto.pista };
-      return render();
-    }
-
-    // Inferencia: el motor busca un paso válido automáticamente.
-    const arbolesLineas = estado.lineas.map(function (l) {
-      return l.arbol;
-    });
-    const meta = Motor.analizar(reto.meta);
-    const paso = Reglas.sugerirPaso(arbolesLineas, niv.reglas, meta);
-
-    if (paso) {
-      // Pre-seleccionamos la regla y las líneas sugeridas.
-      estado.reglaSel = paso.regla;
-      estado.seleccion = paso.indices.slice();
-      const nums = paso.indices.map(function (i) {
-        return "(" + (i + 1) + ")";
-      }).join(" y ");
-      estado.aviso = {
-        tipo: "info",
-        texto: "💡 Prueba «" + REGLAS[paso.regla].nombre + "» con " + nums +
-          ". (Ya te lo dejé seleccionado; presiona Aplicar.)",
-      };
-    } else if (reto.esFalacia) {
-      estado.aviso = {
-        tipo: "info",
-        texto: "💡 No encuentro ningún paso válido que acerque a la meta... ¿será una falacia? 🤔",
-      };
-    } else {
-      estado.aviso = { tipo: "info", texto: "💡 " + reto.pista };
-    }
+    estado.aviso = { tipo: "info", texto: "💡 " + retoActual().pista };
     render();
   }
 
   // ==========================================================================
   //  ACCIONES DEL MODO CONJUNTOS
   // ==========================================================================
-  function elegirOpcion(i) {
+  function elegirOpcion(iReal) {
     const reto = retoActual();
+    if (estado.retoListo) return;
     const paso = reto.pasos[estado.pasoIndex];
-    const op = paso.opciones[i];
+    if (estado.descartadas.indexOf(iReal) >= 0) return;
+    const op = paso.opciones[iReal];
     const anterior = estado.actualExpr;
 
     // El MOTOR comprueba si la transformación es válida (misma pertenencia).
@@ -811,21 +821,25 @@
     estado.comparacion = Conjuntos.compararPertenencia(anterior, op.expr);
 
     if (!valido) {
+      estado.descartadas.push(iReal);
+      estado.stats.fallos++;
       sumar(-5);
       estado.racha = 0;
       estado.verPertenencia = true; // mostramos por qué NO es igual
       estado.aviso = {
         tipo: "error",
-        texto: "✘ «" + op.expr + "» NO es igual (lo comprueba la tabla de pertenencia). (−5)",
+        texto: "✘ «" + esc(op.expr) + "» NO es igual (lo comprueba la tabla de pertenencia). (−5)",
       };
       return render();
     }
 
     // Paso correcto: avanzamos.
-    estado.racha++;
+    estado.stats.aciertos++;
+    subirRacha();
     sumar(15 + Math.max(0, estado.racha - 1) * 2);
     estado.actualExpr = op.expr;
     estado.pasoIndex++;
+    estado.descartadas = [];
     estado.aviso = {
       tipo: "ok",
       texto: "✔ ¡Correcto! (" + esc(op.ley) + ", comprobado por pertenencia)",
@@ -833,7 +847,13 @@
 
     // ¿Terminamos la demostración?
     if (Conjuntos.esMeta(estado.actualExpr, reto.meta) || estado.pasoIndex >= reto.pasos.length) {
-      return irAVictoria("¡Identidad demostrada!", 40);
+      estado.retoListo = true;
+      sumar(25); // bono por completar la identidad
+      estado.aviso = { tipo: "ok", texto: "⭐ ¡Identidad demostrada! (+25 de bono)" };
+    } else {
+      // Barajar las opciones del paso siguiente.
+      estado.orden = mezclar(reto.pasos[estado.pasoIndex].opciones.length);
+      estado.verPertenencia = false;
     }
     render();
   }
@@ -862,9 +882,7 @@
   //  ARRANQUE
   // ==========================================================================
   function iniciar() {
-    const app = document.getElementById("app");
-    app.addEventListener("click", onClick);
-    app.addEventListener("click", onClickModalStop, true);
+    document.getElementById("app").addEventListener("click", onClick);
     render();
   }
 

@@ -2,24 +2,27 @@
 
 **Curso:** Matemática para la Computación II (ITI-224)
 **Tema del Grupo 4:** Teoría de conjuntos → *Demostraciones de leyes de conjuntos* y *Demostraciones con reglas de inferencia*.
-**Fecha:** 2026-07-11
+**Fecha:** 2026-07-11 (rediseño de niveles: misma fecha)
 
 ---
 
 ## 1. Idea general
 
-Un juego web donde el jugador **demuestra teoremas paso a paso**. Tiene dos modos, uno por cada
-tema asignado al Grupo 4:
+Un juego web con dos modos, uno por cada tema asignado al Grupo 4:
 
-- **Modo Lógica** (reglas de inferencia): dadas unas premisas y una conclusión meta, el jugador
-  construye la demostración eligiendo una regla (Modus Ponens, Silogismo hipotético, etc.) y las
-  líneas anteriores que usa. El programa **aplica la regla, calcula la línea nueva y la valida.**
-- **Modo Conjuntos** (leyes de conjuntos): dada una identidad para demostrar, el jugador la
-  reescribe eligiendo transformaciones justificadas por leyes (De Morgan, distributiva, etc.). El
-  programa **verifica** que cada paso sea correcto.
+- **Quiz de inferencia** (niveles 1 y 2): preguntas de selección con tres variantes:
+  1. *¿Qué conclusión se obtiene de estas premisas?*
+  2. *¿Qué regla de inferencia justifica este paso?*
+  3. *¿El razonamiento es válido o es una falacia?* (con los Ejemplos 3, 4, 6 y 7 del PDF)
+- **Modo Conjuntos** (niveles 3 y 4): dada una identidad para demostrar, el jugador la
+  reescribe eligiendo transformaciones justificadas por leyes (De Morgan, distributiva, etc.).
+  El programa **verifica** que cada paso sea correcto.
 
-No es un quiz con "respuesta correcta guardada": el programa **razona** y comprueba matemáticamente
-cada jugada.
+Aunque parece un quiz, **no hay respuestas guardadas**: la respuesta correcta la CALCULA el
+motor en tiempo de ejecución. Una conclusión es correcta si *(premisas) → conclusión* es una
+**tautología**; una transformación de conjuntos es correcta si ambas expresiones tienen la
+**misma tabla de pertenencia**. Además, las opciones se **barajan** (Fisher–Yates) en cada
+carga: la correcta nunca queda en una posición fija.
 
 ## 2. El motor matemático (el corazón del proyecto)
 
@@ -35,18 +38,19 @@ Funciones clave:
 4. **`esTautologia`:** verdadero si la fórmula es V en todas las filas.
 5. **`equivalentes`:** dos fórmulas son equivalentes si producen la misma columna de resultados.
 
-Usos del motor:
+Usos del motor en el juego:
 
-- **Validar un paso de inferencia:** un paso es válido si `(líneas usadas) → (línea nueva)` es una
-  **tautología**.
-- **Detectar falacias:** un teorema es falacia si `(todas las premisas) → conclusión` **no** es
-  tautología (Ejemplos 4 y 6 del PDF).
-- **Validar un paso de conjuntos:** los conjuntos se representan por su **pertenencia**
-  (∪↔∨, ∩↔∧, complemento↔¬); dos expresiones de conjuntos son iguales si tienen la **misma tabla de
-  pertenencia**. Se reutiliza el mismo evaluador.
+- **Preguntas de conclusión:** una opción es correcta ⟺ `(premisas) → opción` es tautología
+  (`implicaTautologicamente`).
+- **Preguntas de regla:** la regla elegida es correcta ⟺ su función `aplicar` produce
+  exactamente la conclusión mostrada.
+- **Preguntas de validez:** el motor decide si es válido o falacia; los Ejemplos 4 y 6 del
+  PDF resultan falacias (hay contraejemplo en la tabla).
+- **Pasos de conjuntos:** los conjuntos se representan por su **pertenencia**
+  (∪↔∨, ∩↔∧, complemento↔¬); dos expresiones son iguales si tienen la misma tabla.
 
-Este único algoritmo integra: lógica proposicional, tablas de verdad, leyes de conjuntos, reglas de
-inferencia, algoritmos, funciones, arreglos, ciclos, condicionales y validaciones.
+Este único algoritmo integra: lógica proposicional, tablas de verdad, leyes de conjuntos,
+reglas de inferencia, algoritmos, funciones, arreglos, ciclos, condicionales y validaciones.
 
 ## 3. Tecnología
 
@@ -56,8 +60,8 @@ inferencia, algoritmos, funciones, arreglos, ciclos, condicionales y validacione
   funcionar **sin internet**. Renderiza la notación matemática con calidad de libro. Está **aislada
   en una sola función** y tiene **respaldo en símbolos Unicode** por si fallara (la app nunca se
   rompe en vivo).
-- **Bonus — API del navegador: `localStorage`** para guardar el mejor puntaje. Fácil de defender y
-  sin dependencias.
+- **Bonus — API del navegador: `localStorage`** para guardar el mejor puntaje y las estrellas de
+  cada nivel (en JSON, con try/catch por si el navegador lo bloquea en file://).
 
 ## 4. Archivos
 
@@ -66,37 +70,48 @@ inferencia, algoritmos, funciones, arreglos, ciclos, condicionales y validacione
 | `index.html` | Estructura de la página; carga KaTeX y los scripts. |
 | `estilos.css` | Tema visual pizarra / cuaderno de matemática. |
 | `motor.js` | Parser + tablas de verdad + tautología + equivalencia. **El algoritmo.** |
-| `reglas-inferencia.js` | Catálogo de reglas; aplica una regla a líneas y valida el paso. |
+| `reglas-inferencia.js` | Catálogo de reglas; el quiz lo usa para validar "¿qué regla se usó?". |
 | `leyes-conjuntos.js` | Validación de pasos de conjuntos por tabla de pertenencia. |
-| `retos.js` | Datos: niveles y teoremas a demostrar. |
-| `app.js` | El juego: pantallas, puntaje, niveles, pistas, recompensas, KaTeX, localStorage. |
+| `retos.js` | Datos: preguntas del quiz y retos de conjuntos. |
+| `app.js` | El juego: pantallas, barajado, puntaje, racha, estrellas, resumen, KaTeX, localStorage. |
 | `lib/katex/` | Librería KaTeX vendida localmente (offline). |
 
 Cada archivo se mantiene pequeño y con una sola responsabilidad, para poder entenderlo y defenderlo
 por separado.
 
-## 5. Reglas implementadas en el motor
+## 5. Reglas y leyes implementadas
 
-**Reglas de inferencia (aplican sobre líneas completas):**
+**Reglas de inferencia (catálogo usado por el quiz):**
 Modus Ponens, Modus Tollens, Silogismo hipotético, Silogismo disyuntivo, Simplificación, Adición,
-Conjunción, y equivalencias de apoyo (doble negación, conmutativa, contrapositiva, implicación).
+Conjunción, y equivalencias de apoyo (doble negación, conmutativa, contrapositiva, implicación,
+De Morgan).
 
 **Leyes de conjuntos (verificación por pertenencia):**
-Idempotencia, identidad, involución (doble complemento), leyes del complemento, De Morgan,
-conmutativa, asociativa, distributiva.
+Idempotencia, identidad, dominación, involución (doble complemento), leyes del complemento,
+De Morgan, conmutativa, asociativa, distributiva.
 
 ## 6. Niveles
 
-1. **Inferencia básica** — Modus Ponens, Simplificación, Adición, Conjunción (incluye Ejemplo 1 del PDF).
-2. **Inferencia avanzada** — Silogismo hipotético/disyuntivo, Modus Tollens, contrapositiva, y retos
-   "¿es falacia?" (Ejemplos 4 y 6 del PDF).
-3. **Leyes de conjuntos básicas** — idempotencia, identidad, complemento, involución.
-4. **Leyes de conjuntos avanzadas** — De Morgan, distributiva, identidades combinadas.
+1. **Quiz de inferencia · Básico** (7 preguntas) — Modus Ponens, Simplificación, Conjunción,
+   Adición, el Ejemplo 1 del PDF y dos preguntas ¿válido o falacia? (una es la falacia de
+   "afirmar el consecuente").
+2. **Quiz de inferencia · Avanzado** (8 preguntas) — Modus Tollens, silogismos y los Ejemplos
+   3, 4, 6 y 7 del PDF (los Ejemplos 4 y 6 son falacias reales del material).
+3. **Leyes de conjuntos · Básico** (6 retos) — involución, identidad, complemento, idempotencia,
+   dominación.
+4. **Leyes de conjuntos · Avanzado** (5 retos) — De Morgan, distributiva y dos demostraciones
+   de **dos pasos** (De Morgan + involución; identidad + De Morgan).
 
 ## 7. Elementos de juego (rúbrica)
 
-Puntaje y racha, progresión de niveles, **pista** (el motor sugiere una regla válida), animación de
-victoria estilo tiza, y un **modo tutorial** para arrancar la presentación con calma.
+- **Puntos** por acierto (+15) con **bono por racha**; −5 por error (nunca menos de 0).
+- **Animación del puntaje:** el marcador "salta" y muestra un +N / −N flotante.
+- **Barra de progreso** del nivel ("Pregunta 3 de 7").
+- **Estrellas por nivel** (3 = sin errores, 2 = ≤2 errores, 1 = completado), guardadas con
+  localStorage y visibles en el menú.
+- **Resumen de nivel** con aciertos, errores, racha máxima y confeti.
+- **Pista** por pregunta y **"Ver comprobación"** (la tabla que demuestra la respuesta).
+- **Tutorial** ("¿Cómo se juega?") para arrancar la presentación con calma.
 
 ## 8. Entregables de documentación
 
@@ -108,4 +123,5 @@ victoria estilo tiza, y un **modo tutorial** para arrancar la presentación con 
 
 - Se abre con doble clic en `index.html`. Funciona sin internet.
 - Defensa: (1) roles de HTML/CSS/JS; (2) KaTeX como librería investigada; (3) el motor de tablas de
-  verdad tomado del material del curso; (4) demostración en vivo de un teorema y de una falacia.
+  verdad tomado del material del curso; (4) demostración en vivo: una pregunta del quiz con su
+  tabla, una falacia del PDF detectada por el motor, y una identidad de conjuntos paso a paso.

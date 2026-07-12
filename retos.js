@@ -1,5 +1,5 @@
 // ============================================================================
-//  retos.js  —  LOS DATOS DEL JUEGO (niveles y teoremas a demostrar)
+//  retos.js  —  LOS DATOS DEL JUEGO (niveles y preguntas/teoremas)
 //  Grupo 4 · "Constructor de Demostraciones"
 //
 //  ¿QUÉ HACE ESTE ARCHIVO?
@@ -8,12 +8,21 @@
 //  motor ni el juego (buena práctica: "datos aparte de la lógica").
 //
 //  Hay dos tipos de nivel:
-//   · modo "inferencia": se dan PREMISAS y una META; el jugador construye la
-//     demostración con reglas. Algunos retos son FALACIAS (no se pueden
-//     demostrar) y el jugador debe DECIDIR si demuestra o declara falacia.
-//   · modo "conjuntos": se da una expresión INICIO y una META; el jugador la
-//     transforma eligiendo, en cada paso, la opción correcta (las otras son
-//     trampas que el motor rechaza por tabla de pertenencia).
+//
+//   · modo "quiz" (niveles 1 y 2): preguntas de selección con tres variantes:
+//       tipo "conclusion" → ¿qué conclusión se obtiene de las premisas?
+//       tipo "regla"      → ¿qué regla de inferencia justifica este paso?
+//       tipo "validez"    → ¿el razonamiento es VÁLIDO o es una FALACIA?
+//     IMPORTANTE: la respuesta correcta NO está guardada en estos datos
+//     (salvo el respaldo de las preguntas "regla"). El juego la CALCULA con
+//     el motor de tablas de verdad: una conclusión es correcta si
+//     (premisas) → conclusión es una TAUTOLOGÍA (método del curso).
+//     Además, la app BARAJA las opciones cada vez, para que la correcta
+//     nunca quede en una posición fija.
+//
+//   · modo "conjuntos" (niveles 3 y 4): se da una expresión INICIO y una META;
+//     el jugador la transforma eligiendo, en cada paso, la opción correcta
+//     (las otras son trampas que el motor rechaza por tabla de pertenencia).
 //
 //  NOTACIÓN aceptada:  ~ o ¬ (negación) · ∧ o & (y) · ∨ o | (o) · → o -> ·
 //                      ∪ (unión) · ∩ (intersección) · '  (complemento) ·
@@ -25,116 +34,216 @@
 
   const NIVELES = [
     // ========================================================================
-    //  NIVEL 1 — Reglas de inferencia (básicas)
-    //  Se practican: Simplificación, Modus Ponens, Conjunción, Adición.
+    //  NIVEL 1 — QUIZ de reglas de inferencia (básico)
+    //  Se practican: Modus Ponens, Simplificación, Conjunción, Adición.
     // ========================================================================
     {
       id: 1,
-      modo: "inferencia",
-      titulo: "Reglas de inferencia · Básico",
+      modo: "quiz",
+      titulo: "Quiz de inferencia · Básico",
       descripcion:
-        "Construye la demostración aplicando reglas a las premisas hasta llegar a la meta.",
-      // Qué botones de regla aparecen en este nivel:
-      reglas: ["SIMP", "MP", "CONJ", "ADIC", "DN", "CONM"],
+        "Responde las preguntas sobre reglas de inferencia. El programa comprueba cada respuesta con tablas de verdad.",
       retos: [
         {
-          nombre: "Calentamiento",
-          premisas: ["p ∧ q", "q → r"],
-          meta: "r",
-          esFalacia: false,
-          permiteFalacia: false,
-          pista: "Simplifica «p ∧ q» para obtener «q», luego usa Modus Ponens con «q → r».",
-        },
-        {
-          nombre: "Ejemplo 1 del material",
-          premisas: ["a ∧ b", "a → c"],
-          meta: "b ∧ c",
-          esFalacia: false,
-          permiteFalacia: false,
-          pista: "Simplifica para sacar «a» y «b»; con «a → c» obtén «c»; junta «b» y «c».",
-        },
-        {
+          tipo: "conclusion",
           nombre: "Modus Ponens directo",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
           premisas: ["m", "m → n"],
-          meta: "n",
-          esFalacia: false,
-          permiteFalacia: false,
-          pista: "Aplica Modus Ponens a «m» y «m → n».",
+          opciones: [{ texto: "n" }, { texto: "~n" }, { texto: "~m" }],
+          pista: "Modus Ponens: de «X → Y» y «X» se concluye «Y».",
+          explicacion:
+            "Por Modus Ponens: tenemos «m» y «m → n», así que se concluye «n».",
         },
         {
-          nombre: "Juntar con Conjunción",
+          tipo: "regla",
+          nombre: "¿Qué regla se usó?",
+          pregunta: "De «p ∧ q» se concluyó «p». ¿Qué regla justifica el paso?",
+          premisas: ["p ∧ q"],
+          conclusion: "p",
+          opciones: [
+            { regla: "SIMP", texto: "Simplificación" },
+            { regla: "CONJ", texto: "Conjunción" },
+            { regla: "ADIC", texto: "Adición" },
+            { regla: "MP", texto: "Modus Ponens" },
+          ],
+          pista: "La regla que «parte» una conjunción en uno de sus lados.",
+          explicacion:
+            "Simplificación: de «X ∧ Y» se puede concluir «X» (o «Y»).",
+        },
+        {
+          tipo: "conclusion",
+          nombre: "Ejemplo 1 del material",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
+          premisas: ["a ∧ b", "a → c"],
+          opciones: [
+            { texto: "b ∧ c" },
+            { texto: "b ∧ ~c" },
+            { texto: "~a ∧ c" },
+          ],
+          pista:
+            "Simplifica para sacar «a» y «b»; con «a → c» obtén «c»; junta «b» y «c».",
+          explicacion:
+            "De «a ∧ b» salen «a» y «b» (Simplificación); con «a → c» se obtiene «c» (Modus Ponens); y «b» con «c» dan «b ∧ c» (Conjunción).",
+        },
+        {
+          tipo: "regla",
+          nombre: "Juntar dos líneas",
+          pregunta: "De «p» y «q» se concluyó «p ∧ q». ¿Qué regla justifica el paso?",
           premisas: ["p", "q"],
-          meta: "p ∧ q",
-          esFalacia: false,
-          permiteFalacia: false,
-          pista: "Usa la regla de Conjunción sobre «p» y «q».",
+          conclusion: "p ∧ q",
+          opciones: [
+            { regla: "CONJ", texto: "Conjunción" },
+            { regla: "MP", texto: "Modus Ponens" },
+            { regla: "SIMP", texto: "Simplificación" },
+            { regla: "SD", texto: "Silogismo disyuntivo" },
+          ],
+          pista: "Es la regla que JUNTA dos líneas ya demostradas con «∧».",
+          explicacion: "Conjunción: de «X» y «Y» se concluye «X ∧ Y».",
+        },
+        {
+          tipo: "conclusion",
+          nombre: "Adición",
+          pregunta:
+            "Con la regla de Adición, ¿qué se puede concluir de la premisa «p»?",
+          premisas: ["p"],
+          opciones: [{ texto: "p ∨ q" }, { texto: "p ∧ q" }, { texto: "q" }],
+          pista: "Adición agrega un término con «∨» (o), nunca con «∧» (y).",
+          explicacion:
+            "Adición: de «X» se concluye «X ∨ T». Si «p» es verdadera, «p ∨ q» también lo es, sin importar «q».",
+        },
+        {
+          tipo: "validez",
+          nombre: "¿Válido o falacia? (I)",
+          pregunta: "¿Este razonamiento es válido o es una falacia?",
+          premisas: ["p → q", "p"],
+          conclusion: "q",
+          opciones: [{ texto: "Válido" }, { texto: "Falacia" }],
+          pista:
+            "Revisa si (premisas) → conclusión es una tautología. ¿Reconoces la forma de Modus Ponens?",
+          explicacion:
+            "Es VÁLIDO: es exactamente Modus Ponens. La tabla de verdad de (p → q) ∧ p → q da V en todas las filas (tautología).",
+        },
+        {
+          tipo: "validez",
+          nombre: "¿Válido o falacia? (II)",
+          pregunta: "¿Este razonamiento es válido o es una falacia?",
+          premisas: ["p → q", "q"],
+          conclusion: "p",
+          opciones: [{ texto: "Válido" }, { texto: "Falacia" }],
+          pista:
+            "Cuidado: tener el CONSECUENTE «q» no garantiza el antecedente «p». Busca un contraejemplo en la tabla.",
+          explicacion:
+            "Es una FALACIA (afirmar el consecuente): con p = F y q = V las premisas son verdaderas pero la conclusión «p» es falsa.",
         },
       ],
     },
 
     // ========================================================================
-    //  NIVEL 2 — Reglas de inferencia (avanzado) + ¿ES FALACIA?
-    //  El jugador debe DECIDIR: demostrar la meta... o declarar falacia.
-    //  (Los retos de falacia salen de los Ejemplos 4 y 6 del PDF.)
+    //  NIVEL 2 — QUIZ de inferencia (avanzado) + falacias del PDF
+    //  Modus Tollens, silogismos y los Ejemplos 3, 4, 6 y 7 del material.
     // ========================================================================
     {
       id: 2,
-      modo: "inferencia",
-      titulo: "Inferencia avanzada · ¿Válido o falacia?",
+      modo: "quiz",
+      titulo: "Quiz de inferencia · Avanzado",
       descripcion:
-        "Demuestra la meta con reglas... pero cuidado: algunos teoremas son FALACIAS. Si crees que no se puede demostrar, declara falacia.",
-      reglas: [
-        "MP", "MT", "SH", "SD", "SIMP", "CONJ",
-        "DN", "CONM", "CONTRA", "IMPL", "DM", "ADIC",
-      ],
+        "Silogismos, Modus Tollens y los ejemplos del material del curso... incluidas sus falacias. ¡No te dejes engañar!",
       retos: [
         {
-          nombre: "Ejemplo 7 del material",
-          premisas: ["p → ~q", "q ∨ r", "p"],
-          meta: "r",
-          esFalacia: false,
-          permiteFalacia: true,
-          pista: "Modus Ponens con «p» da «~q»; luego Silogismo disyuntivo con «q ∨ r».",
-        },
-        {
+          tipo: "conclusion",
           nombre: "Modus Tollens",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
           premisas: ["a → b", "~b"],
-          meta: "~a",
-          esFalacia: false,
-          permiteFalacia: true,
-          pista: "De «a → b» y «~b» se obtiene «~a» por Modus Tollens.",
+          opciones: [{ texto: "~a" }, { texto: "a" }, { texto: "b" }],
+          pista: "Modus Tollens: de «X → Y» y «¬Y» se concluye «¬X».",
+          explicacion:
+            "Por Modus Tollens: si «a → b» y «b» es falsa, entonces «a» también debe ser falsa: «~a».",
         },
         {
-          nombre: "Silogismo hipotético",
+          tipo: "regla",
+          nombre: "Encadenar implicaciones",
+          pregunta:
+            "De «p → q» y «q → r» se concluyó «p → r». ¿Qué regla justifica el paso?",
           premisas: ["p → q", "q → r"],
-          meta: "p → r",
-          esFalacia: false,
-          permiteFalacia: true,
-          pista: "Encadena «p → q» con «q → r».",
+          conclusion: "p → r",
+          opciones: [
+            { regla: "SH", texto: "Silogismo hipotético" },
+            { regla: "MP", texto: "Modus Ponens" },
+            { regla: "MT", texto: "Modus Tollens" },
+            { regla: "SD", texto: "Silogismo disyuntivo" },
+          ],
+          pista: "Es la regla que ENCADENA dos implicaciones.",
+          explicacion:
+            "Silogismo hipotético: de «X → Y» y «Y → Z» se concluye «X → Z».",
         },
         {
-          nombre: "Ejemplo 4 del material",
-          premisas: ["~f → (b ∧ t)", "b ∧ f"],
-          meta: "~t",
-          esFalacia: true, // ¡FALACIA! (no se puede demostrar)
-          permiteFalacia: true,
-          pista: "Intenta demostrarlo... y fíjate si te quedas sin reglas para llegar a «~t». Podría ser falacia.",
+          tipo: "conclusion",
+          nombre: "Silogismo disyuntivo",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
+          premisas: ["p ∨ q", "~p"],
+          opciones: [{ texto: "q" }, { texto: "p" }, { texto: "~q" }],
+          pista:
+            "Silogismo disyuntivo: si una de las dos opciones queda descartada, queda la otra.",
+          explicacion:
+            "De «p ∨ q» y «~p»: como «p» queda descartada, tiene que cumplirse «q».",
         },
         {
-          nombre: "Ejemplo 6 del material",
-          premisas: ["p → ~q", "p ∨ r", "r"],
-          meta: "q",
-          esFalacia: true, // ¡FALACIA!
-          permiteFalacia: true,
-          pista: "Si obtienes «~q» en vez de «q», sospecha que es una falacia.",
+          tipo: "conclusion",
+          nombre: "Ejemplo 7 del material",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
+          premisas: ["p → ~q", "q ∨ r", "p"],
+          opciones: [{ texto: "r" }, { texto: "q" }, { texto: "~r" }],
+          pista:
+            "Modus Ponens con «p» da «~q»; luego Silogismo disyuntivo con «q ∨ r».",
+          explicacion:
+            "De «p» y «p → ~q» sale «~q» (Modus Ponens); de «q ∨ r» y «~q» sale «r» (Silogismo disyuntivo).",
         },
         {
+          tipo: "conclusion",
           nombre: "Ejemplo 3 del material",
+          pregunta: "¿Qué conclusión se obtiene de estas premisas?",
           premisas: ["(s ∨ g) → p", "~a", "p → a"],
-          meta: "~s",
-          esFalacia: false,
-          permiteFalacia: true,
-          pista: "Encadena las implicaciones (Silogismo hipotético), aplica Modus Tollens, De Morgan y Simplificación.",
+          opciones: [{ texto: "~s" }, { texto: "s" }, { texto: "p" }],
+          pista:
+            "Encadena las implicaciones (Silogismo hipotético), aplica Modus Tollens, De Morgan y Simplificación.",
+          explicacion:
+            "De «p → a» y «~a» sale «~p» (Modus Tollens); con «(s ∨ g) → p» sale «~(s ∨ g)» (Modus Tollens); por De Morgan «~s ∧ ~g»; y por Simplificación «~s».",
+        },
+        {
+          tipo: "validez",
+          nombre: "Ejemplo 4 del material",
+          pregunta: "¿Este razonamiento es válido o es una falacia?",
+          premisas: ["~f → (b ∧ t)", "b ∧ f"],
+          conclusion: "~t",
+          opciones: [{ texto: "Válido" }, { texto: "Falacia" }],
+          pista:
+            "Como «f» es verdadera, la primera premisa no dice NADA sobre «t». Busca el contraejemplo en la tabla.",
+          explicacion:
+            "Es una FALACIA: con f = V la premisa «~f → (b ∧ t)» se cumple sola (antecedente falso), así que «t» puede ser V o F. La tabla tiene filas F: no es tautología.",
+        },
+        {
+          tipo: "validez",
+          nombre: "Ejemplo 6 del material",
+          pregunta: "¿Este razonamiento es válido o es una falacia?",
+          premisas: ["p → ~q", "p ∨ r", "r"],
+          conclusion: "q",
+          opciones: [{ texto: "Válido" }, { texto: "Falacia" }],
+          pista:
+            "Prueba p = F, r = V, q = F: ¿se cumplen las premisas? ¿y la conclusión?",
+          explicacion:
+            "Es una FALACIA: con p = F, r = V y q = F todas las premisas son verdaderas pero la conclusión «q» es falsa (contraejemplo).",
+        },
+        {
+          tipo: "validez",
+          nombre: "¿Válido o falacia? (final)",
+          pregunta: "¿Este razonamiento es válido o es una falacia?",
+          premisas: ["a → b", "b → c", "a"],
+          conclusion: "c",
+          opciones: [{ texto: "Válido" }, { texto: "Falacia" }],
+          pista:
+            "Encadena con Silogismo hipotético y termina con Modus Ponens.",
+          explicacion:
+            "Es VÁLIDO: «a → b» y «b → c» dan «a → c» (Silogismo hipotético); con «a» se concluye «c» (Modus Ponens). La tabla es tautología.",
         },
       ],
     },
@@ -143,6 +252,7 @@
     //  NIVEL 3 — Leyes de conjuntos (básicas)
     //  Un paso por reto. El jugador elige la transformación correcta; el motor
     //  la comprueba con la tabla de pertenencia. Las trampas NO son iguales.
+    //  (La app BARAJA las opciones: el orden aquí no importa.)
     // ========================================================================
     {
       id: 3,
@@ -160,8 +270,8 @@
             {
               opciones: [
                 { ley: "Involución", expr: "A" },
-                { ley: "Complemento", expr: "A'" },
-                { ley: "Dominación", expr: "U" },
+                { ley: "Involución", expr: "A'" },
+                { ley: "Complemento", expr: "U" },
               ],
             },
           ],
@@ -176,7 +286,7 @@
               opciones: [
                 { ley: "Identidad", expr: "A" },
                 { ley: "Dominación", expr: "U" },
-                { ley: "Complemento", expr: "∅" },
+                { ley: "Identidad", expr: "∅" },
               ],
             },
           ],
@@ -205,8 +315,8 @@
             {
               opciones: [
                 { ley: "Complemento", expr: "U" },
-                { ley: "Identidad", expr: "A" },
-                { ley: "Complemento (∩)", expr: "∅" },
+                { ley: "Idempotencia", expr: "A" },
+                { ley: "Complemento", expr: "∅" },
               ],
             },
           ],
@@ -226,12 +336,29 @@
             },
           ],
         },
+        {
+          nombre: "Dominación",
+          inicio: "A ∪ U",
+          meta: "U",
+          pista: "Unir con el universo lo «absorbe» todo: el resultado es U.",
+          pasos: [
+            {
+              opciones: [
+                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "A" },
+                { ley: "Complemento", expr: "∅" },
+              ],
+            },
+          ],
+        },
       ],
     },
 
     // ========================================================================
     //  NIVEL 4 — Leyes de conjuntos (avanzado)
     //  De Morgan, distributiva e identidades combinadas (varios pasos).
+    //  Ojo: algunas trampas usan la MISMA ley con la forma equivocada; hay que
+    //  elegir la EXPRESIÓN correcta, no dejarse llevar por el nombre.
     // ========================================================================
     {
       id: 4,
@@ -244,13 +371,13 @@
           nombre: "De Morgan (unión)",
           inicio: "(A ∪ B)'",
           meta: "A' ∩ B'",
-          pista: "El complemento de una unión es la intersección de los complementos.",
+          pista: "El complemento de una unión es la INTERSECCIÓN de los complementos.",
           pasos: [
             {
               opciones: [
                 { ley: "De Morgan", expr: "A' ∩ B'" },
-                { ley: "De Morgan (incorrecto)", expr: "A' ∪ B'" },
-                { ley: "Distributiva", expr: "A ∩ B" },
+                { ley: "De Morgan", expr: "A' ∪ B'" },
+                { ley: "Involución", expr: "A ∩ B" },
               ],
             },
           ],
@@ -259,13 +386,13 @@
           nombre: "De Morgan (intersección)",
           inicio: "(A ∩ B)'",
           meta: "A' ∪ B'",
-          pista: "El complemento de una intersección es la unión de los complementos.",
+          pista: "El complemento de una intersección es la UNIÓN de los complementos.",
           pasos: [
             {
               opciones: [
                 { ley: "De Morgan", expr: "A' ∪ B'" },
-                { ley: "De Morgan (incorrecto)", expr: "A' ∩ B'" },
-                { ley: "Complemento", expr: "A ∪ B" },
+                { ley: "De Morgan", expr: "A' ∩ B'" },
+                { ley: "Involución", expr: "A ∪ B" },
               ],
             },
           ],
@@ -274,13 +401,13 @@
           nombre: "Distributiva",
           inicio: "A ∩ (B ∪ C)",
           meta: "(A ∩ B) ∪ (A ∩ C)",
-          pista: "La intersección se reparte sobre la unión.",
+          pista: "La intersección se REPARTE sobre la unión (∩ afuera → ∩ en cada pedazo).",
           pasos: [
             {
               opciones: [
                 { ley: "Distributiva", expr: "(A ∩ B) ∪ (A ∩ C)" },
-                { ley: "Distributiva (incorrecto)", expr: "(A ∩ B) ∩ (A ∩ C)" },
-                { ley: "Conmutativa", expr: "A ∪ (B ∩ C)" },
+                { ley: "Distributiva", expr: "(A ∪ B) ∩ (A ∪ C)" },
+                { ley: "Asociativa", expr: "(A ∩ B) ∪ C" },
               ],
             },
           ],
@@ -294,15 +421,37 @@
             {
               opciones: [
                 { ley: "De Morgan", expr: "(A')' ∪ (B')'" },
-                { ley: "De Morgan (incorrecto)", expr: "(A')' ∩ (B')'" },
-                { ley: "Complemento", expr: "A' ∪ B'" },
+                { ley: "De Morgan", expr: "(A')' ∩ (B')'" },
+                { ley: "Involución", expr: "A' ∩ B'" },
               ],
             },
             {
               opciones: [
                 { ley: "Involución", expr: "A ∪ B" },
                 { ley: "Complemento", expr: "(A ∪ B)'" },
-                { ley: "De Morgan (incorrecto)", expr: "A' ∪ B'" },
+                { ley: "De Morgan", expr: "A' ∪ B'" },
+              ],
+            },
+          ],
+        },
+        {
+          nombre: "Identidad + De Morgan (dos pasos)",
+          inicio: "(A ∩ B)' ∩ U",
+          meta: "A' ∪ B'",
+          pista: "Primero elimina el «∩ U» (identidad); luego aplica De Morgan.",
+          pasos: [
+            {
+              opciones: [
+                { ley: "Identidad", expr: "(A ∩ B)'" },
+                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "A ∩ B" },
+              ],
+            },
+            {
+              opciones: [
+                { ley: "De Morgan", expr: "A' ∪ B'" },
+                { ley: "De Morgan", expr: "A' ∩ B'" },
+                { ley: "Involución", expr: "A ∩ B" },
               ],
             },
           ],
