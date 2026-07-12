@@ -205,10 +205,11 @@
   }
 
   // Puntos: nunca bajan de 0. Guardamos el cambio en 'delta' para animarlo, y
-  // actualizamos el mejor puntaje al instante.
+  // actualizamos el mejor puntaje al instante. Si se suma dos veces antes de
+  // redibujar (p. ej. paso correcto + bono), el flotante muestra el TOTAL.
   function sumar(p) {
     estado.puntos = Math.max(0, estado.puntos + p);
-    estado.delta = p;
+    estado.delta = (estado.delta || 0) + p;
     if (estado.puntos > estado.progreso.mejor) {
       estado.progreso.mejor = estado.puntos;
       guardarProgreso();
@@ -451,17 +452,38 @@
       comprobacionHTML = tablaPertenenciaHTML(estado.comparacion);
     }
 
-    // Al demostrar la identidad: botón para avanzar (o ver el resumen).
-    let avanceHTML = "";
+    // OJO: la meta NO se muestra durante el juego (antes se mostraba y, en los
+    // retos de un paso, la respuesta correcta quedaba a la vista). El jugador
+    // debe DESCUBRIR a qué es igual; la identidad completa se revela al final.
+    let cuerpoHTML = "";
     if (estado.retoListo) {
       const esUltimo = estado.retoIndex >= total - 1;
-      avanceHTML =
+      cuerpoHTML =
+        '<div class="meta-caja"><div class="etq">Identidad demostrada</div>' +
+        '<div class="formula">' + mate(reto.inicio + " = " + reto.meta) + "</div></div>" +
+        avisoHTML() +
         '<div class="acciones" style="justify-content:flex-start">' +
         '<button class="btn exito" data-accion="sig-pregunta">' +
         (esUltimo ? "Ver resumen del nivel 🏁" : "Siguiente reto ▶") +
         "</button>" +
         '<button class="btn chico" data-accion="ver-pertenencia">' +
         (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
+        "</div>";
+    } else {
+      cuerpoHTML =
+        '<div class="panel" style="text-align:center">' +
+        '<div class="etq" style="font-size:.8rem;color:var(--tiza-tenue)">Expresión actual (paso ' +
+        (Math.min(estado.pasoIndex, reto.pasos.length - 1) + 1) + " de " + reto.pasos.length + ")</div>" +
+        '<div class="formula" style="font-size:1.6rem;margin-top:6px">' + mate(estado.actualExpr) + "</div>" +
+        "</div>" +
+        avisoHTML() +
+        '<p class="descripcion">¿A qué es igual? Elige la ley bien aplicada (las trampas no son iguales):</p>' +
+        '<div class="opciones">' + opcionesHTML + "</div>" +
+        '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
+        '<button class="btn" data-accion="pista">💡 Pista</button>' +
+        '<button class="btn chico" data-accion="ver-pertenencia">' +
+        (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
+        '<button class="btn chico" data-accion="reintentar">↺ Reiniciar reto</button>' +
         "</div>";
     }
 
@@ -472,24 +494,7 @@
       '<div class="panel">' +
       "<h2>" + esc(niv.titulo) + " · " + esc(reto.nombre) + "</h2>" +
       '<p class="descripcion">' + esc(niv.descripcion) + "</p>" +
-      '<div class="meta-caja"><div class="etq">Demostrar que es igual a</div>' +
-      '<div class="formula">' + mate(reto.meta) + "</div></div>" +
-      '<div class="panel" style="text-align:center">' +
-      '<div class="etq" style="font-size:.8rem;color:var(--tiza-tenue)">Expresión actual (paso ' +
-      (Math.min(estado.pasoIndex, reto.pasos.length - 1) + 1) + " de " + reto.pasos.length + ")</div>" +
-      '<div class="formula" style="font-size:1.6rem;margin-top:6px">' + mate(estado.actualExpr) + "</div>" +
-      "</div>" +
-      avisoHTML() +
-      (estado.retoListo
-        ? avanceHTML
-        : '<p class="descripcion">Elige la transformación válida (las trampas no son iguales):</p>' +
-          '<div class="opciones">' + opcionesHTML + "</div>" +
-          '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
-          '<button class="btn" data-accion="pista">💡 Pista</button>' +
-          '<button class="btn chico" data-accion="ver-pertenencia">' +
-          (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
-          '<button class="btn chico" data-accion="reintentar">↺ Reiniciar reto</button>' +
-          "</div>") +
+      cuerpoHTML +
       comprobacionHTML +
       "</div>" +
       pie()
@@ -682,9 +687,10 @@
       "Hay tres tipos de pregunta: elegir la <b>conclusión</b> correcta, identificar la " +
       "<b>regla</b> usada, y decidir si un razonamiento es <b>válido o falacia</b>. " +
       "Las opciones se barajan cada vez.</li>" +
-      "<li><b>Leyes de conjuntos (niveles 3 y 4):</b> transforma la expresión eligiendo " +
-      "la ley válida en cada paso. Las trampas no son iguales y el programa las rechaza " +
-      "con la tabla de pertenencia.</li>" +
+      "<li><b>Leyes de conjuntos (niveles 3 y 4):</b> descubre <b>a qué es igual</b> la " +
+      "expresión eligiendo la ley bien aplicada en cada paso (la respuesta no está a la " +
+      "vista). Las trampas no son iguales y el programa las rechaza con la tabla de " +
+      "pertenencia; al terminar se muestra la identidad completa que demostraste.</li>" +
       "<li>Ganas <b>puntos</b> por acierto (con bono por <b>racha</b>) y pierdes 5 por error. " +
       "Al final de cada nivel recibes <b>estrellas</b> (3 = sin errores). Usa <b>💡 Pista</b> " +
       "si te atoras y <b>Ver comprobación</b> para ver la tabla que lo demuestra.</li>" +

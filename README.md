@@ -7,7 +7,8 @@ Grupo 4:
   correcta, identificar la regla usada, y decidir si un razonamiento es **válido o falacia**
   (con los ejemplos del PDF del curso).
 - **Leyes de conjuntos** (niveles 3 y 4): demostrar identidades (De Morgan, distributiva,
-  identidad, dominación...) transformando una expresión paso a paso.
+  identidad, complemento, idempotencia...) transformando una expresión paso a paso, con
+  los mismos nombres de leyes de la lámina del curso.
 
 El programa **no tiene respuestas guardadas**: valida cada jugada con matemática real
 —**tablas de verdad** para la lógica y **tablas de pertenencia** para los conjuntos—, usando
@@ -30,8 +31,10 @@ No hay que instalar nada ni tener internet (la librería KaTeX está guardada en
 2. **Quiz (niveles 1-2):** lee las premisas y responde. Si fallas, la opción queda
    descartada y pierdes 5 puntos; al acertar ves la **explicación** y puedes ver la
    **tabla de verdad** que lo comprueba.
-3. **Conjuntos (niveles 3-4):** elige la transformación válida en cada paso (las trampas
-   no son iguales y el programa las rechaza con la tabla de pertenencia).
+3. **Conjuntos (niveles 3-4):** descubre **a qué es igual** la expresión eligiendo la ley
+   bien aplicada en cada paso — la respuesta no está a la vista. Las trampas no son iguales
+   y el programa las rechaza con la tabla de pertenencia; al demostrar la identidad, el
+   juego la muestra completa (inicio = resultado).
 4. Ganas puntos por acierto, con **bono por racha**. Al terminar un nivel recibes
    **estrellas** (3 = sin errores, 2 = máximo 2 errores, 1 = completado) y un **resumen**
    con tus estadísticas. El progreso se guarda en el navegador (localStorage).

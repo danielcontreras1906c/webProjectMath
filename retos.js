@@ -20,9 +20,12 @@
 //     Además, la app BARAJA las opciones cada vez, para que la correcta
 //     nunca quede en una posición fija.
 //
-//   · modo "conjuntos" (niveles 3 y 4): se da una expresión INICIO y una META;
-//     el jugador la transforma eligiendo, en cada paso, la opción correcta
-//     (las otras son trampas que el motor rechaza por tabla de pertenencia).
+//   · modo "conjuntos" (niveles 3 y 4): se da una expresión INICIO y una META.
+//     La META NO se muestra durante el juego (si se mostrara, en los retos de
+//     un paso la respuesta quedaría a la vista): el jugador debe DESCUBRIR a
+//     qué es igual eligiendo, en cada paso, la ley bien aplicada (las otras
+//     opciones son trampas que el motor rechaza por tabla de pertenencia).
+//     Al demostrar la identidad, el juego la revela completa (inicio = meta).
 //
 //  NOTACIÓN aceptada:  ~ o ¬ (negación) · ∧ o & (y) · ∨ o | (o) · → o -> ·
 //                      ∪ (unión) · ∩ (intersección) · '  (complemento) ·
@@ -259,7 +262,7 @@
       modo: "conjuntos",
       titulo: "Leyes de conjuntos · Básico",
       descripcion:
-        "Demuestra cada igualdad eligiendo la transformación válida. El programa lo comprueba con la tabla de pertenencia.",
+        "Descubre a qué es igual cada expresión eligiendo la ley correcta (la respuesta no está a la vista). El programa comprueba cada paso con la tabla de pertenencia.",
       retos: [
         {
           nombre: "Involución",
@@ -280,12 +283,12 @@
           nombre: "Identidad (unión con vacío)",
           inicio: "A ∪ ∅",
           meta: "A",
-          pista: "Unir con el conjunto vacío no agrega nada.",
+          pista: "Unir con el conjunto vacío no agrega nada (ley 2a de la lámina).",
           pasos: [
             {
               opciones: [
                 { ley: "Identidad", expr: "A" },
-                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "U" },
                 { ley: "Identidad", expr: "∅" },
               ],
             },
@@ -295,12 +298,12 @@
           nombre: "Identidad (intersección con universo)",
           inicio: "A ∩ U",
           meta: "A",
-          pista: "Intersecar con el universo deja el conjunto igual.",
+          pista: "Intersecar con el universo deja el conjunto igual (ley 2d de la lámina).",
           pasos: [
             {
               opciones: [
                 { ley: "Identidad", expr: "A" },
-                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "U" },
                 { ley: "Complemento", expr: "∅" },
               ],
             },
@@ -325,26 +328,28 @@
           nombre: "Idempotencia",
           inicio: "A ∩ A",
           meta: "A",
-          pista: "Intersecar un conjunto consigo mismo lo deja igual.",
+          pista: "Intersecar un conjunto consigo mismo lo deja igual (ley 1b de la lámina).",
           pasos: [
             {
               opciones: [
                 { ley: "Idempotencia", expr: "A" },
+                { ley: "Idempotencia", expr: "U" },
                 { ley: "Complemento", expr: "∅" },
-                { ley: "Dominación", expr: "U" },
               ],
             },
           ],
         },
         {
-          nombre: "Dominación",
+          // La lámina del curso clasifica A ∪ U = U como ley de IDENTIDAD (2c).
+          // (En otros libros esta misma ley se llama "dominación".)
+          nombre: "Identidad (unión con universo)",
           inicio: "A ∪ U",
           meta: "U",
-          pista: "Unir con el universo lo «absorbe» todo: el resultado es U.",
+          pista: "Unir con el universo lo «absorbe» todo: el resultado es U (ley 2c de la lámina).",
           pasos: [
             {
               opciones: [
-                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "U" },
                 { ley: "Identidad", expr: "A" },
                 { ley: "Complemento", expr: "∅" },
               ],
@@ -365,7 +370,7 @@
       modo: "conjuntos",
       titulo: "Leyes de conjuntos · Avanzado",
       descripcion:
-        "Demuestra identidades más difíciles, algunas en varios pasos. Recuerda: el motor comprueba cada paso.",
+        "Identidades más difíciles, algunas en varios pasos. El motor comprueba cada paso y, al terminar, verás la identidad completa que demostraste.",
       retos: [
         {
           nombre: "De Morgan (unión)",
@@ -428,8 +433,8 @@
             {
               opciones: [
                 { ley: "Involución", expr: "A ∪ B" },
+                { ley: "Involución", expr: "A' ∪ B'" },
                 { ley: "Complemento", expr: "(A ∪ B)'" },
-                { ley: "De Morgan", expr: "A' ∪ B'" },
               ],
             },
           ],
@@ -438,12 +443,12 @@
           nombre: "Identidad + De Morgan (dos pasos)",
           inicio: "(A ∩ B)' ∩ U",
           meta: "A' ∪ B'",
-          pista: "Primero elimina el «∩ U» (identidad); luego aplica De Morgan.",
+          pista: "Primero elimina el «∩ U» (identidad, ley 2d); luego aplica De Morgan.",
           pasos: [
             {
               opciones: [
                 { ley: "Identidad", expr: "(A ∩ B)'" },
-                { ley: "Dominación", expr: "U" },
+                { ley: "Identidad", expr: "U" },
                 { ley: "Identidad", expr: "A ∩ B" },
               ],
             },

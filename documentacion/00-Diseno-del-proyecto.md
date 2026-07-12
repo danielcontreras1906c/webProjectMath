@@ -14,8 +14,10 @@ Un juego web con dos modos, uno por cada tema asignado al Grupo 4:
   1. *¿Qué conclusión se obtiene de estas premisas?*
   2. *¿Qué regla de inferencia justifica este paso?*
   3. *¿El razonamiento es válido o es una falacia?* (con los Ejemplos 3, 4, 6 y 7 del PDF)
-- **Modo Conjuntos** (niveles 3 y 4): dada una identidad para demostrar, el jugador la
-  reescribe eligiendo transformaciones justificadas por leyes (De Morgan, distributiva, etc.).
+- **Modo Conjuntos** (niveles 3 y 4): el jugador debe **descubrir a qué es igual** una
+  expresión, reescribiéndola con transformaciones justificadas por leyes (De Morgan,
+  identidad, etc.). La meta **no se muestra durante el juego** (en los retos de un paso la
+  respuesta quedaría a la vista); al demostrar la identidad, el juego la revela completa.
   El programa **verifica** que cada paso sea correcto.
 
 Aunque parece un quiz, **no hay respuestas guardadas**: la respuesta correcta la CALCULA el
@@ -87,8 +89,8 @@ Conjunción, y equivalencias de apoyo (doble negación, conmutativa, contraposit
 De Morgan).
 
 **Leyes de conjuntos (verificación por pertenencia):**
-Idempotencia, identidad, dominación, involución (doble complemento), leyes del complemento,
-De Morgan, conmutativa, asociativa, distributiva.
+Idempotencia (1a/1b), identidad (2a–2d de la lámina, incluida A ∪ U = U), involución (3a),
+leyes del complemento (4a–4d), De Morgan (5a/5b), conmutativa, asociativa, distributiva.
 
 ## 6. Niveles
 
@@ -97,8 +99,8 @@ De Morgan, conmutativa, asociativa, distributiva.
    "afirmar el consecuente").
 2. **Quiz de inferencia · Avanzado** (8 preguntas) — Modus Tollens, silogismos y los Ejemplos
    3, 4, 6 y 7 del PDF (los Ejemplos 4 y 6 son falacias reales del material).
-3. **Leyes de conjuntos · Básico** (6 retos) — involución, identidad, complemento, idempotencia,
-   dominación.
+3. **Leyes de conjuntos · Básico** (6 retos) — involución, identidad (2a, 2c y 2d de la lámina),
+   complemento e idempotencia.
 4. **Leyes de conjuntos · Avanzado** (5 retos) — De Morgan, distributiva y dos demostraciones
    de **dos pasos** (De Morgan + involución; identidad + De Morgan).
 
