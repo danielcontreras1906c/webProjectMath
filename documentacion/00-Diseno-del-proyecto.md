@@ -114,6 +114,10 @@ leyes del complemento (4a–4d), De Morgan (5a/5b), conmutativa, asociativa, dis
 - **Resumen de nivel** con aciertos, errores, racha máxima y confeti.
 - **Pista** por pregunta y **"Ver comprobación"** (la tabla que demuestra la respuesta).
 - **Tutorial** ("¿Cómo se juega?") para arrancar la presentación con calma.
+- **📜 Reglas del juego**: pantalla con el reglamento oficial — objetivo, mecánica por modo,
+  tabla de puntaje (+15 acierto, +2 por racha, +25 por identidad completada, −5 por error,
+  pista gratis, puntaje nunca menor a 0), estrellas por nivel y reglas de juego limpio
+  (sin respuestas guardadas, opciones barajadas, sin límite de tiempo).
 
 ## 8. Entregables de documentación
 

@@ -591,6 +591,25 @@ body {
   margin-top: 14px;
 }
 
+/* ==========================================================================
+   PANTALLA DE REGLAS (el reglamento oficial del juego)
+   ========================================================================== */
+.reglas ul {
+  padding-left: 20px;
+  margin: 6px 0;
+}
+.reglas li {
+  margin-bottom: 8px;
+  line-height: 1.55;
+  color: var(--tiza);
+}
+.reglas .panel h2 {
+  font-size: 1.1rem;
+}
+.reglas .tabla-verdad td:first-child {
+  text-align: left;
+}
+
 /* Pie de página. */
 .pie {
   text-align: center;

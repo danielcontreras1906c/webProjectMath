@@ -38,6 +38,9 @@ No hay que instalar nada ni tener internet (la librería KaTeX está guardada en
 4. Ganas puntos por acierto, con **bono por racha**. Al terminar un nivel recibes
    **estrellas** (3 = sin errores, 2 = máximo 2 errores, 1 = completado) y un **resumen**
    con tus estadísticas. El progreso se guarda en el navegador (localStorage).
+5. El botón **📜 Reglas del juego** (en el inicio) muestra el reglamento completo:
+   objetivo, tabla de puntaje (+15 acierto, +2 por racha, +25 por identidad, −5 por
+   error, pista gratis), estrellas y reglas de juego limpio.
 
 ## 📁 Archivos
 

@@ -126,7 +126,7 @@
   //  ESTADO DEL JUEGO (toda la información en un solo lugar)
   // ==========================================================================
   const estado = {
-    pantalla: "inicio", // 'inicio' | 'quiz' | 'conjuntos' | 'resumen'
+    pantalla: "inicio", // 'inicio' | 'reglas' | 'quiz' | 'conjuntos' | 'resumen'
     nivelIndex: 0,
     retoIndex: 0,
     puntos: 0,
@@ -333,10 +333,94 @@
       "(para conjuntos), tal como enseña el material del curso. Y las opciones se barajan: ¡no hay patrón que memorizar!</p>" +
       '<div class="acciones" style="justify-content:flex-start">' +
       '<button class="btn primario" data-accion="tutorial">¿Cómo se juega?</button>' +
+      '<button class="btn" data-accion="reglas">📜 Reglas del juego</button>' +
       "</div>" +
       "</div>" +
       '<h2 class="tiza-font" style="text-align:center;color:var(--tiza-azul)">Elige un nivel</h2>' +
       '<div class="grid-niveles">' + tarjetas + "</div>" +
+      pie()
+    );
+  }
+
+  // ==========================================================================
+  //  PANTALLA: REGLAS DEL JUEGO (el "reglamento oficial")
+  //  Es una pantalla completa (no un modal) para poder leerla con calma y
+  //  mostrarla en la defensa. Se vuelve al inicio con el botón ⬅ Menú.
+  // ==========================================================================
+  function vistaReglas() {
+    return (
+      encabezado() +
+      barra(true) +
+      '<div class="reglas">' +
+      '<h2 class="tiza-font" style="text-align:center;color:var(--tiza-amarilla)">📜 Reglas del juego</h2>' +
+
+      '<div class="panel">' +
+      "<h2>🎯 Objetivo</h2>" +
+      '<p class="descripcion">Completar los <b>4 niveles</b>: en los niveles 1 y 2 respondes preguntas ' +
+      "sobre reglas de inferencia; en los niveles 3 y 4 descubres a qué es igual cada expresión de " +
+      "conjuntos aplicando la ley correcta. La meta es lograr la <b>mayor puntuación</b> posible y las " +
+      "<b>3 estrellas</b> de cada nivel.</p>" +
+      "</div>" +
+
+      '<div class="panel">' +
+      "<h2>🕹️ Cómo se juega</h2>" +
+      "<ul>" +
+      "<li>Se juega <b>una pregunta o reto a la vez</b>, haciendo clic en una de las opciones.</li>" +
+      "<li>Las opciones aparecen <b>siempre en orden aleatorio</b> (barajadas): no hay posiciones fijas que memorizar.</li>" +
+      "<li><b>Quiz (niveles 1-2):</b> si fallas, esa opción queda <b>descartada</b> (tachada) y puedes " +
+      "intentar con las restantes hasta acertar. Al acertar se muestra la explicación.</li>" +
+      "<li><b>Conjuntos (niveles 3-4):</b> en cada paso elige la <b>ley bien aplicada</b>. La respuesta " +
+      "no está a la vista: debes descubrir a qué es igual. Puedes <b>↺ reiniciar el reto</b> cuando quieras.</li>" +
+      "<li>Con <b>Siguiente ▶</b> avanzas; al terminar el último reto de un nivel verás tu <b>resumen</b> con estrellas.</li>" +
+      "<li>Botones de ayuda: <b>💡 Pista</b> (una sugerencia para pensar) y <b>Ver comprobación</b> " +
+      "(la tabla de verdad o de pertenencia que demuestra la respuesta).</li>" +
+      "</ul>" +
+      "</div>" +
+
+      '<div class="panel">' +
+      "<h2>⭐ Puntaje</h2>" +
+      '<table class="tabla-verdad"><thead><tr><th>Jugada</th><th>Puntos</th></tr></thead><tbody>' +
+      "<tr><td>Acierto (quiz o paso de conjuntos)</td><td><span class='v'>+15</span></td></tr>" +
+      "<tr><td>Bono por racha</td><td><span class='v'>+2</span> por cada acierto seguido adicional</td></tr>" +
+      "<tr><td>Completar una identidad de conjuntos</td><td><span class='v'>+25</span> de bono</td></tr>" +
+      "<tr><td>Error</td><td><span class='f'>−5</span> y la racha vuelve a 0</td></tr>" +
+      "<tr><td>Usar 💡 Pista o Ver comprobación</td><td>Gratis (no penaliza)</td></tr>" +
+      "</tbody></table>" +
+      '<p class="descripcion" style="margin-top:8px">El puntaje <b>nunca baja de 0</b>. El marcador ' +
+      "<b>🏆 Mejor</b> guarda tu récord histórico (queda guardado en el navegador).</p>" +
+      "</div>" +
+
+      '<div class="panel">' +
+      "<h2>🔥 Racha</h2>" +
+      '<p class="descripcion">Cada acierto <b>consecutivo</b> aumenta la racha y el premio crece: el ' +
+      "primer acierto da +15, el segundo seguido +17, el tercero +19, y así sucesivamente. Si fallas, " +
+      "la racha vuelve a <b>0</b>. La racha también empieza en 0 al iniciar cada nivel.</p>" +
+      "</div>" +
+
+      '<div class="panel">' +
+      "<h2>🏆 Estrellas y progreso</h2>" +
+      "<ul>" +
+      "<li><span class='estrella-llena'>★★★</span> — completar el nivel <b>sin errores</b>.</li>" +
+      "<li><span class='estrella-llena'>★★</span><span class='estrella-vacia'>★</span> — completarlo con <b>máximo 2 errores</b>.</li>" +
+      "<li><span class='estrella-llena'>★</span><span class='estrella-vacia'>★★</span> — completarlo con más errores.</li>" +
+      "<li>Se guarda tu <b>mejor marca</b> por nivel: puedes <b>repetir un nivel</b> las veces que quieras para mejorarla.</li>" +
+      "</ul>" +
+      "</div>" +
+
+      '<div class="panel">' +
+      "<h2>⚖️ Juego limpio</h2>" +
+      "<ul>" +
+      "<li>El programa <b>no tiene respuestas guardadas</b>: cada jugada se comprueba con <b>tablas de " +
+      "verdad</b> (lógica) y <b>tablas de pertenencia</b> (conjuntos), el método del material del curso.</li>" +
+      "<li>No hay límite de tiempo: <b>piensa con calma</b>; el juego premia el razonamiento, no la velocidad.</li>" +
+      "<li>Fallar no elimina: siempre puedes seguir intentando y aprender de la tabla de comprobación.</li>" +
+      "</ul>" +
+      "</div>" +
+
+      '<div class="acciones">' +
+      '<button class="btn primario" data-accion="menu">⬅ Volver al menú</button>' +
+      "</div>" +
+      "</div>" +
       pie()
     );
   }
@@ -706,6 +790,7 @@
   function render() {
     let html = '<div class="pizarra">';
     if (estado.pantalla === "inicio") html += vistaInicio();
+    else if (estado.pantalla === "reglas") html += vistaReglas();
     else if (estado.pantalla === "quiz") html += vistaQuiz();
     else if (estado.pantalla === "conjuntos") html += vistaConjuntos();
     else if (estado.pantalla === "resumen") html += vistaResumen();
@@ -728,6 +813,10 @@
     switch (accion) {
       case "tutorial":
         estado.modal = true;
+        return render();
+      case "reglas":
+        estado.pantalla = "reglas";
+        estado.aviso = null;
         return render();
       case "cerrar-modal":
         // Cerrar SÓLO si el clic fue directamente en el fondo oscuro o en el
