@@ -151,8 +151,10 @@
     actualExpr: "",
     pasoIndex: 0,
     retoListo: false, // identidad demostrada; esperando "siguiente reto"
-    comparacion: null, // tabla de comprobación a mostrar
-    verPertenencia: false,
+    // "Foto" de los marcadores al ENTRAR al reto. Sirve para que «↺ Reiniciar
+    // reto» devuelva puntos/racha/estadísticas a como estaban: sin esto se
+    // podía reiniciar y volver a cobrar los puntos del mismo paso sin límite.
+    fotoReto: null,
 
     // --- resumen de nivel ---
     estrellas: 0,
@@ -174,8 +176,6 @@
     estado.aviso = null;
     estado.descartadas = [];
     estado.verComprobacion = false;
-    estado.verPertenencia = false;
-    estado.comparacion = null;
 
     if (niv.modo === "quiz") {
       estado.pantalla = "quiz";
@@ -187,6 +187,14 @@
       estado.pasoIndex = 0;
       estado.retoListo = false;
       estado.orden = mezclar(reto.pasos[0].opciones.length); // barajar el paso 1
+      // Tomar la "foto" de los marcadores al entrar al reto (ver fotoReto).
+      estado.fotoReto = {
+        puntos: estado.puntos,
+        racha: estado.racha,
+        aciertos: estado.stats.aciertos,
+        fallos: estado.stats.fallos,
+        rachaMax: estado.stats.rachaMax,
+      };
     }
   }
 
@@ -372,8 +380,8 @@
       "<li><b>Conjuntos (niveles 3-4):</b> en cada paso elige la <b>ley bien aplicada</b>. La respuesta " +
       "no está a la vista: debes descubrir a qué es igual. Puedes <b>↺ reiniciar el reto</b> cuando quieras.</li>" +
       "<li>Con <b>Siguiente ▶</b> avanzas; al terminar el último reto de un nivel verás tu <b>resumen</b> con estrellas.</li>" +
-      "<li>Botones de ayuda: <b>💡 Pista</b> (una sugerencia para pensar) y <b>Ver comprobación</b> " +
-      "(la tabla de verdad o de pertenencia que demuestra la respuesta).</li>" +
+      "<li>Botones de ayuda: <b>💡 Pista</b> (una sugerencia para pensar) y, en el quiz, " +
+      "<b>Ver comprobación</b> (la tabla de verdad que demuestra la respuesta).</li>" +
       "</ul>" +
       "</div>" +
 
@@ -384,7 +392,7 @@
       "<tr><td>Bono por racha</td><td><span class='v'>+2</span> por cada acierto seguido adicional</td></tr>" +
       "<tr><td>Completar una identidad de conjuntos</td><td><span class='v'>+25</span> de bono</td></tr>" +
       "<tr><td>Error</td><td><span class='f'>−5</span> y la racha vuelve a 0</td></tr>" +
-      "<tr><td>Usar 💡 Pista o Ver comprobación</td><td>Gratis (no penaliza)</td></tr>" +
+      "<tr><td>Usar 💡 Pista (o Ver comprobación en el quiz)</td><td>Gratis (no penaliza)</td></tr>" +
       "</tbody></table>" +
       '<p class="descripcion" style="margin-top:8px">El puntaje <b>nunca baja de 0</b>. El marcador ' +
       "<b>🏆 Mejor</b> guarda tu récord histórico (queda guardado en el navegador).</p>" +
@@ -413,7 +421,7 @@
       "<li>El programa <b>no tiene respuestas guardadas</b>: cada jugada se comprueba con <b>tablas de " +
       "verdad</b> (lógica) y <b>tablas de pertenencia</b> (conjuntos), el método del material del curso.</li>" +
       "<li>No hay límite de tiempo: <b>piensa con calma</b>; el juego premia el razonamiento, no la velocidad.</li>" +
-      "<li>Fallar no elimina: siempre puedes seguir intentando y aprender de la tabla de comprobación.</li>" +
+      "<li>Fallar no elimina: siempre puedes seguir intentando con las opciones restantes.</li>" +
       "</ul>" +
       "</div>" +
 
@@ -531,11 +539,6 @@
       );
     }).join("");
 
-    let comprobacionHTML = "";
-    if (estado.verPertenencia && estado.comparacion) {
-      comprobacionHTML = tablaPertenenciaHTML(estado.comparacion);
-    }
-
     // OJO: la meta NO se muestra durante el juego (antes se mostraba y, en los
     // retos de un paso, la respuesta correcta quedaba a la vista). El jugador
     // debe DESCUBRIR a qué es igual; la identidad completa se revela al final.
@@ -550,8 +553,6 @@
         '<button class="btn exito" data-accion="sig-pregunta">' +
         (esUltimo ? "Ver resumen del nivel 🏁" : "Siguiente reto ▶") +
         "</button>" +
-        '<button class="btn chico" data-accion="ver-pertenencia">' +
-        (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
         "</div>";
     } else {
       cuerpoHTML =
@@ -565,8 +566,6 @@
         '<div class="opciones">' + opcionesHTML + "</div>" +
         '<div class="acciones" style="justify-content:flex-start;margin-top:12px">' +
         '<button class="btn" data-accion="pista">💡 Pista</button>' +
-        '<button class="btn chico" data-accion="ver-pertenencia">' +
-        (estado.verPertenencia ? "Ocultar" : "Ver") + " comprobación</button>" +
         '<button class="btn chico" data-accion="reintentar">↺ Reiniciar reto</button>' +
         "</div>";
     }
@@ -579,7 +578,6 @@
       "<h2>" + esc(niv.titulo) + " · " + esc(reto.nombre) + "</h2>" +
       '<p class="descripcion">' + esc(niv.descripcion) + "</p>" +
       cuerpoHTML +
-      comprobacionHTML +
       "</div>" +
       pie()
     );
@@ -592,6 +590,13 @@
     const niv = nivelActual();
     const hayMasNiveles = estado.nivelIndex < NIVELES.length - 1;
     const ganados = Math.max(0, estado.puntos - estado.stats.puntosInicio);
+    // ¿De verdad están completados TODOS los niveles? (Antes el mensaje salía
+    // con sólo terminar el último nivel, aunque faltaran los demás.) El nivel
+    // recién terminado ya se guardó en el progreso (finalizarNivel), así que
+    // basta revisar que cada nivel tenga al menos una estrella.
+    const todosCompletos = NIVELES.every(function (n) {
+      return (estado.progreso.niveles[n.id] || 0) > 0;
+    });
 
     let acciones = "";
     if (hayMasNiveles)
@@ -612,7 +617,11 @@
       '<div class="stat"><div class="valor">' + estado.stats.rachaMax + '</div><div class="etq">racha máx.</div></div>' +
       '<div class="stat"><div class="valor">' + estado.puntos + '</div><div class="etq">puntos totales</div></div>' +
       "</div>" +
-      (!hayMasNiveles ? "<p>¡Completaste todos los niveles! 🎓</p>" : "") +
+      (todosCompletos
+        ? "<p>¡Completaste todos los niveles! 🎓</p>"
+        : !hayMasNiveles
+          ? "<p>Este era el último nivel. ¡Aún puedes completar los que te falten desde el menú!</p>"
+          : "") +
       '<div class="acciones">' + acciones + "</div>" +
       "</div>" +
       pie()
@@ -726,33 +735,9 @@
     );
   }
 
-  // Tabla que compara la pertenencia de dos expresiones de conjuntos.
-  function tablaPertenenciaHTML(comp) {
-    const cabecera =
-      comp.variables.map(function (v) {
-        return "<th>" + v + "</th>";
-      }).join("") +
-      "<th>Anterior</th><th>Nueva</th><th>¿Igual?</th>";
-    const filas = comp.filas.map(function (f) {
-      const vs = comp.variables.map(function (v) {
-        return "<td>" + boolCelda(f.asignacion[v]) + "</td>";
-      }).join("");
-      return (
-        "<tr>" + vs +
-        "<td>" + boolCelda(f.izq) + "</td>" +
-        "<td>" + boolCelda(f.der) + "</td>" +
-        "<td>" + (f.coinciden ? "<span class='v'>sí</span>" : "<span class='f'>no</span>") + "</td>" +
-        "</tr>"
-      );
-    }).join("");
-    return (
-      '<div class="aviso info" style="margin-top:12px">' +
-      "<b>Comprobación por pertenencia:</b> dos conjuntos son iguales ⟺ pertenecen " +
-      "los mismos elementos (las dos columnas coinciden en todas las regiones).</div>" +
-      '<table class="tabla-verdad"><thead><tr>' + cabecera + "</tr></thead><tbody>" +
-      filas + "</tbody></table>"
-    );
-  }
+  // (La tabla de pertenencia ya no se muestra en los niveles de conjuntos: el
+  //  motor la sigue usando POR DENTRO para validar cada paso, pero en pantalla
+  //  sólo se da el veredicto. La tabla de verdad del quiz sí se conserva.)
 
   function boolCelda(b) {
     return b
@@ -777,7 +762,7 @@
       "pertenencia; al terminar se muestra la identidad completa que demostraste.</li>" +
       "<li>Ganas <b>puntos</b> por acierto (con bono por <b>racha</b>) y pierdes 5 por error. " +
       "Al final de cada nivel recibes <b>estrellas</b> (3 = sin errores). Usa <b>💡 Pista</b> " +
-      "si te atoras y <b>Ver comprobación</b> para ver la tabla que lo demuestra.</li>" +
+      "si te atoras y, en el quiz, <b>Ver comprobación</b> para ver la tabla que lo demuestra.</li>" +
       "</ol>" +
       '<div class="cerrar"><button class="btn primario" data-accion="cerrar-modal">¡Entendido!</button></div>' +
       "</div></div>"
@@ -831,7 +816,21 @@
         estado.aviso = null;
         return render();
       case "reintentar":
+        // Restaurar los marcadores a la "foto" tomada al entrar al reto:
+        // reiniciar NO debe permitir volver a cobrar puntos por pasos que ya
+        // se habían acertado (antes se podían inflar los puntos sin límite).
+        if (estado.fotoReto) {
+          estado.puntos = estado.fotoReto.puntos;
+          estado.racha = estado.fotoReto.racha;
+          estado.stats.aciertos = estado.fotoReto.aciertos;
+          estado.stats.fallos = estado.fotoReto.fallos;
+          estado.stats.rachaMax = estado.fotoReto.rachaMax;
+        }
         cargarReto();
+        estado.aviso = {
+          tipo: "info",
+          texto: "↺ Reto reiniciado: los marcadores vuelven a como estaban al empezar el reto.",
+        };
         return render();
       case "sig-pregunta":
         return siguienteReto();
@@ -852,9 +851,6 @@
       // ---- conjuntos ----
       case "sel-opcion":
         return elegirOpcion(parseInt(el.getAttribute("data-i"), 10));
-      case "ver-pertenencia":
-        estado.verPertenencia = !estado.verPertenencia;
-        return render();
     }
   }
 
@@ -915,14 +911,12 @@
 
     // El MOTOR comprueba si la transformación es válida (misma pertenencia).
     const valido = Conjuntos.validarTransformacion(anterior, op.expr);
-    estado.comparacion = Conjuntos.compararPertenencia(anterior, op.expr);
 
     if (!valido) {
       estado.descartadas.push(iReal);
       estado.stats.fallos++;
       sumar(-5);
       estado.racha = 0;
-      estado.verPertenencia = true; // mostramos por qué NO es igual
       estado.aviso = {
         tipo: "error",
         texto: "✘ «" + esc(op.expr) + "» NO es igual (lo comprueba la tabla de pertenencia). (−5)",
@@ -950,7 +944,6 @@
     } else {
       // Barajar las opciones del paso siguiente.
       estado.orden = mezclar(reto.pasos[estado.pasoIndex].opciones.length);
-      estado.verPertenencia = false;
     }
     render();
   }

@@ -36,16 +36,25 @@
   // ==========================================================================
   const LEYES = [
     { nombre: "Idempotencia", forma: "A ∪ A = A ,  A ∩ A = A" },
-    { nombre: "Identidad", forma: "A ∪ ∅ = A ,  A ∩ U = A" },
-    { nombre: "Dominación", forma: "A ∪ U = U ,  A ∩ ∅ = ∅" },
+    // La lámina del curso clasifica las CUATRO formas como ley de IDENTIDAD
+    // (2a-2d), incluidas A ∪ U = U y A ∩ ∅ = ∅. (En otros libros esas dos
+    // últimas se llaman "dominación", pero aquí seguimos la lámina.)
+    {
+      nombre: "Identidad",
+      forma: "A ∪ ∅ = A ,  A ∪ U = U ,  A ∩ U = A ,  A ∩ ∅ = ∅",
+    },
     { nombre: "Involución", forma: "(A')' = A" },
     { nombre: "Complemento", forma: "A' ∪ A = U ,  A' ∩ A = ∅" },
     { nombre: "De Morgan", forma: "(A ∪ B)' = A' ∩ B' ,  (A ∩ B)' = A' ∪ B'" },
     { nombre: "Conmutativa", forma: "A ∪ B = B ∪ A ,  A ∩ B = B ∩ A" },
-    { nombre: "Asociativa", forma: "(A ∪ B) ∪ C = A ∪ (B ∪ C)" },
+    {
+      nombre: "Asociativa",
+      forma: "(A ∪ B) ∪ C = A ∪ (B ∪ C) ,  (A ∩ B) ∩ C = A ∩ (B ∩ C)",
+    },
     {
       nombre: "Distributiva",
-      forma: "A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C)",
+      forma:
+        "A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C) ,  A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C)",
     },
   ];
 
